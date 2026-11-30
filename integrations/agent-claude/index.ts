@@ -68,8 +68,8 @@ Bun.serve({
         },
 
         '/cancel': {
-            POST: () => {
-                cancelCurrentTurn();
+            POST: async () => {
+                await cancelCurrentTurn();
                 return new Response('ok');
             },
         },

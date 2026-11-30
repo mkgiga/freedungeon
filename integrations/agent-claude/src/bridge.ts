@@ -21,13 +21,25 @@ export type PromptArgs = {
     enableItemIcons?: boolean;
     enableDiceRolls?: boolean;
     claudeCliPath?: string | null;
+    turnId: string;
 };
 
-let currentAbort: AbortController | null = null;
+type ActiveTurn = { id: string; abort: AbortController; settled: Promise<void> };
 
-export function cancelCurrentTurn() {
-    currentAbort?.abort();
-    currentAbort = null;
+let activeTurn: ActiveTurn | null = null;
+
+/**
+ * Resolves once the turn has actually finished unwinding, not merely once the
+ * abort has been signalled. The caller flips the UI back to idle on the
+ * strength of this returning, and the turn's own teardown still has a state
+ * flush and two RPCs to get through - returning early is what let a dead turn
+ * clear the flag out from under its successor.
+ */
+export async function cancelCurrentTurn(): Promise<void> {
+    const turn = activeTurn;
+    if (!turn) return;
+    turn.abort.abort();
+    await turn.settled.catch(() => {});
 }
 
 export type RunAgentPromptResult =
@@ -35,13 +47,24 @@ export type RunAgentPromptResult =
     | { ok: false; sessionId: string | null; error: string; errorName?: string };
 
 export async function runAgentPrompt(args: PromptArgs): Promise<RunAgentPromptResult> {
+    if (activeTurn) {
+        return {
+            ok: false,
+            sessionId: null,
+            error: `a turn is already running (${activeTurn.id})`,
+            errorName: 'TurnAlreadyRunning',
+        };
+    }
+
+    let settled: () => void = () => {};
+    const abort = new AbortController();
+    const turn: ActiveTurn = { id: args.turnId, abort, settled: new Promise<void>(r => { settled = r }) };
+    activeTurn = turn;
+
     setActiveChat(args.chatId);
     setCurrentSdkAssistantUuid(undefined);
     consumeEndTurnRequest();
     consumeTurnState();
-
-    const abort = new AbortController();
-    currentAbort = abort;
 
     const enableSceneImages = args.enableSceneImages ?? false;
     const enableDiceRolls = args.enableDiceRolls ?? false;
@@ -111,14 +134,17 @@ export async function runAgentPrompt(args: PromptArgs): Promise<RunAgentPromptRe
         } catch (flushErr) {
             console.error('flushTurnState failed:', flushErr);
         }
-        currentAbort = null;
-        setActiveChat(null);
-        setCurrentSdkAssistantUuid(undefined);
+        if (activeTurn === turn) {
+            activeTurn = null;
+            setActiveChat(null);
+            setCurrentSdkAssistantUuid(undefined);
+        }
         try {
-            await rpcAnnounce(args.chatId, 'turn_ended');
+            await rpcAnnounce(args.chatId, 'turn_ended', undefined, args.turnId);
         } catch (annErr) {
             console.error('turn_ended announce failed:', annErr);
         }
+        settled();
     }
 
     if (caughtError) {
@@ -157,7 +183,7 @@ async function handleSdkMessage(
                 const sid = (msg as { session_id?: string }).session_id;
                 if (sid) {
                     onSessionCaptured(sid);
-                    await rpcAnnounce(args.chatId, 'session_captured', sid);
+                    await rpcAnnounce(args.chatId, 'session_captured', sid, args.turnId);
                 }
             }
             return false;

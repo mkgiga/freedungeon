@@ -28,6 +28,7 @@ import { runAiSdkTurn, loadAiTranscript, saveAiTranscript } from './ai-agent';
 
 const AGENT_PORT = Number(process.env.AGENT_PORT ?? 8076);
 const AGENT_URL = `http://127.0.0.1:${AGENT_PORT}`;
+const CANCEL_TIMEOUT_MS = 15_000;
 
 let agentProcess: ChildProcess | null = null;
 
@@ -151,6 +152,7 @@ type AnnouncementRequest = {
     kind: 'announce';
     chatId: string;
     sessionId?: string;
+    turnId?: string;
     event: 'turn_started' | 'turn_ended' | 'session_captured';
 };
 
@@ -461,7 +463,10 @@ function handleAnnounce(req: AnnouncementRequest) {
         log.server.info(`Captured agent session ${req.sessionId} for chat ${req.chatId}`);
     }
     if (req.event === 'turn_ended') {
-        mutate(s => { s.isGenerating = false });
+        if (!endTurn(req.turnId)) {
+            log.server.info(`Ignoring turn_ended from superseded turn ${req.turnId ?? '(none)'}`);
+            return { ok: true };
+        }
         if (state.currentChat.id === req.chatId) {
             void writeFlagsSnapshot(req.chatId, state.currentChat.gameState.flags);
         }
@@ -571,10 +576,36 @@ function wrapWithHistoryPreamble(
     ].join('\n');
 }
 
+/**
+ * The turn the UI is currently showing as in-flight. Everything that ends a
+ * turn - the sidecar's announce, the dispatch promise settling, an explicit
+ * cancel - has to prove it owns this one before clearing it. A turn that was
+ * cancelled still takes time to unwind, and without the check its teardown
+ * lands on whatever turn started in the meantime and declares the app idle
+ * while that one is still streaming.
+ */
+let activeTurn: { id: string; chatId: string } | null = null;
+
+function beginTurn(chatId: string): string {
+    if (activeTurn) throw new Error('A turn is already in progress.');
+    const id = nanoid();
+    activeTurn = { id, chatId };
+    mutate(s => { s.isGenerating = true });
+    return id;
+}
+
+function endTurn(turnId: string | undefined): boolean {
+    if (!activeTurn || turnId !== activeTurn.id) return false;
+    activeTurn = null;
+    mutate(s => { s.isGenerating = false });
+    return true;
+}
+
 const inFlightAiTurns = new Map<string, AbortController>();
 
 async function runAiTurn(args: {
     chatId: string;
+    turnId: string;
     systemPrompt: string;
     userContent: string;
     llmConfig: LLMConfig;
@@ -585,7 +616,7 @@ async function runAiTurn(args: {
     enableDiceRolls: boolean;
 }) {
     const controller = new AbortController();
-    inFlightAiTurns.set(args.chatId, controller);
+    inFlightAiTurns.set(args.turnId, controller);
     try {
         const { transcript } = await runAiSdkTurn({
             chatId: args.chatId,
@@ -611,7 +642,7 @@ async function runAiTurn(args: {
         }
         throw new Error(`AI SDK turn failed: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
-        inFlightAiTurns.delete(args.chatId);
+        inFlightAiTurns.delete(args.turnId);
     }
 }
 
@@ -623,7 +654,19 @@ export async function dispatchPromptToAgent(args: {
     const llmConfig = state.assets.llmConfigs[state.userPreferences.activeLLMConfigId!];
     if (!llmConfig) throw new Error('No model selected — choose one in Preferences first.');
 
-    mutate(s => { s.isGenerating = true });
+    const turnId = beginTurn(args.chatId);
+    try {
+        await runDispatch(args, turnId, llmConfig);
+    } finally {
+        endTurn(turnId);
+    }
+}
+
+async function runDispatch(
+    args: { chatId: string; userMessageId: string; userContent: string },
+    turnId: string,
+    llmConfig: LLMConfig,
+) {
     emit('turn.start', {
         chatId: args.chatId,
         userMessageId: args.userMessageId,
@@ -751,6 +794,7 @@ export async function dispatchPromptToAgent(args: {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     chatId: args.chatId,
+                    turnId,
                     userMessageId: args.userMessageId,
                     userContent,
                     systemPrompt: expandedSystemPrompt,
@@ -782,6 +826,7 @@ export async function dispatchPromptToAgent(args: {
     } else {
         await runAiTurn({
             chatId: args.chatId,
+            turnId,
             systemPrompt: expandedSystemPrompt,
             userContent,
             llmConfig,
@@ -794,27 +839,43 @@ export async function dispatchPromptToAgent(args: {
         log.server.info(`AI SDK turn complete for chat ${args.chatId}`);
         // The Claude loop announces its own end over RPC; this one has no
         // announcement channel, so the hook fires where the turn actually ends.
+        endTurn(turnId);
         emit('turn.end', { chatId: args.chatId });
     }
 
     await db.updateTable('chats').set({ last_agent_loop: currentLoop }).where('id', '=', args.chatId).execute();
 }
 
+/**
+ * Cancels the turn the UI is showing, and only that one. Returns once it has
+ * actually stopped: the caller reports the app idle on the strength of this,
+ * and a turn that is still unwinding has teardown left that would otherwise
+ * land on its successor.
+ */
 export async function cancelAgentTurn() {
-    let abortedAi = false;
-    for (const ctrl of inFlightAiTurns.values()) {
+    const turn = activeTurn;
+    if (!turn) return;
+
+    const ctrl = inFlightAiTurns.get(turn.id);
+    if (ctrl) {
         ctrl.abort();
-        abortedAi = true;
+        return;
     }
-    if (abortedAi) return;
 
     try {
-        const response = await fetch(`${AGENT_URL}/cancel`, { method: 'POST' });
+        const response = await fetch(`${AGENT_URL}/cancel`, {
+            method: 'POST',
+            signal: AbortSignal.timeout(CANCEL_TIMEOUT_MS),
+        });
         if (!response.ok) {
             log.server.warn(`Agent cancel returned ${response.status}`);
         }
     } catch (err) {
+        // Waiting on the agent is what keeps a dead turn from clearing its
+        // successor's flag, but it must not be able to stand on the button
+        // forever: an agent that will not answer gives up its claim instead.
         log.server.error(`Agent cancel failed: ${err instanceof Error ? err.message : String(err)}`);
+        endTurn(turn.id);
     }
 }
 

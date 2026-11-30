@@ -423,7 +423,6 @@ export const chatRouter = router({
 
             const { cancelAgentTurn } = await import('../../agent')
             await cancelAgentTurn()
-            mutate(s => { s.isGenerating = false })
             return { success: true }
         }),
 })

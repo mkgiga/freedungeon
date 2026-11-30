@@ -28,9 +28,10 @@ export async function rpcQuery(
 export async function rpcAnnounce(
     chatId: string,
     event: 'turn_started' | 'turn_ended' | 'session_captured',
-    sessionId?: string
+    sessionId?: string,
+    turnId?: string
 ): Promise<{ ok: true } | { error: string }> {
-    return rpcCall({ kind: 'announce', chatId, event, sessionId }) as Promise<{ ok: true } | { error: string }>;
+    return rpcCall({ kind: 'announce', chatId, event, sessionId, turnId }) as Promise<{ ok: true } | { error: string }>;
 }
 
 export async function rpcRecordSdkUuid(

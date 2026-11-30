@@ -138,10 +138,6 @@ export class CurrentChat {
                 push: false,
                 action: err instanceof ActionableError ? err.action : undefined,
             });
-        } finally {
-            if (state.isGenerating) {
-                mutate(s => { s.isGenerating = false });
-            }
         }
     }
 

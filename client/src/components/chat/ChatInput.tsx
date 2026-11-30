@@ -180,6 +180,7 @@ export function ChatInput(props: {
     const handleStop = () => trpc.chat.cancel.mutate()
 
     const handleRegenerate = async () => {
+        if (state.isGenerating) return
         const id = latestMessageId()
         if (!id) return
         await withRehydrationConfirm('Regenerate anyway', () => {
@@ -189,6 +190,7 @@ export function ChatInput(props: {
     }
 
     const handleContinue = async () => {
+        if (state.isGenerating) return
         await withRehydrationConfirm('Continue anyway', () => {
             playback.skipAll()
             return trpc.chat.prompt.mutate({ message: `noOpContinue()` }).then(() => {})

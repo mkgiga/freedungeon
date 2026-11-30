@@ -6,8 +6,10 @@ import { rpcExec, rpcQuery } from './rpc';
 import { getActiveChatId, getCurrentSdkAssistantUuid, requestEndTurn, recordProducedMessageId } from './bridge-state';
 
 /**
- * One server per prompt: handlers close over the chatId, which makes acting on
- * the wrong chat impossible.
+ * One server per prompt, but the handlers read the active chat at call time
+ * rather than closing over it, so they are only correct while a single turn
+ * owns the bridge - which `runAgentPrompt` enforces by refusing to start a
+ * second one.
  */
 export function buildGameStateMcpServer(enableChoicePrompts: boolean, enableSceneImages = false, enableItemIcons = false, enableDiceRolls = false) {
     const writeTools = commandEntries(enableSceneImages, enableDiceRolls).map(([key, spec]) => {
