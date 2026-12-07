@@ -9,6 +9,7 @@ import { parseBlocks, serializeBlocks, type Block } from '@shared/blocks';
 import { mutate, state } from './server';
 import { db, hydrateChatMessage, saveMessage } from './db';
 import { parseMacros } from './macro';
+import { applyDiceCheat } from './dice-cheat';
 import { emit, isExtensionActive, promptSections } from './extensions/registry';
 import { visible } from '@shared/visibility';
 import { queueItemIcon, itemIconsEnabled, queueSceneImage, sceneImagesEnabled, type ImageAspect } from './item-icons';
@@ -268,6 +269,10 @@ export async function execCommand(
     if (block.type === 'defineItem') {
         const existing = state.currentChat.gameState.itemDefs?.[block.key]?.icon;
         if (existing) block.icon = existing;
+    }
+
+    if (block.type === 'rollRandom') {
+        block.rolls = applyDiceCheat(block.rolls);
     }
 
     const effects: string[] = [];
@@ -734,14 +739,6 @@ async function runDispatch(
         : [];
     const needsPreamble = currentLoop === 'claude' ? resumeSessionId === null : transcript.length === 0;
 
-    let userContent = needsPreamble
-        ? wrapWithHistoryPreamble(
-            Object.values(state.currentChat.messages),
-            args.userMessageId,
-            args.userContent,
-        )
-        : args.userContent;
-
     const flagsSnapshot = chatRow?.last_agent_flags_snapshot
         ? JSON.parse(chatRow.last_agent_flags_snapshot) as Record<string, unknown>
         : null;
@@ -763,9 +760,21 @@ async function runDispatch(
             body: directorNote,
         });
     }
-    if (sections.length > 0) {
-        userContent = wrapWithSystemNotice(sections, userContent);
-    }
+    // Built on demand rather than once: a resume that turns out to name a
+    // transcript the CLI no longer has must be retried with the whole history
+    // in the prompt, and that is the same content with the preamble put back.
+    const buildUserContent = (withPreamble: boolean) => {
+        const base = withPreamble
+            ? wrapWithHistoryPreamble(
+                Object.values(state.currentChat.messages),
+                args.userMessageId,
+                args.userContent,
+            )
+            : args.userContent;
+        return sections.length > 0 ? wrapWithSystemNotice(sections, base) : base;
+    };
+
+    const userContent = buildUserContent(needsPreamble);
 
     if (state.userPreferences.debug) {
         const messages = currentLoop === 'ai-sdk'
@@ -787,38 +796,59 @@ async function runDispatch(
         const fault = await agentFault;
         if (fault) throw new Error(fault);
 
-        let response: Response;
-        try {
-            response = await fetch(`${AGENT_URL}/prompt`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    chatId: args.chatId,
-                    turnId,
-                    userMessageId: args.userMessageId,
-                    userContent,
-                    systemPrompt: expandedSystemPrompt,
-                    resumeSessionId,
-                    model: llmConfig.model || 'claude-sonnet-4-6',
-                    enableChoicePrompts,
-                    enableSceneImages,
-                    enableItemIcons,
-                    enableDiceRolls,
-                    claudeCliPath: await dependencyPath('claudeCli'),
-                }),
-            });
-        } catch (err) {
-            throw new Error(`Agent unreachable: ${err instanceof Error ? err.message : String(err)}`);
-        }
-
-        if (!response.ok) {
-            const errText = await response.text().catch(() => '');
-            throw new Error(`Agent transport error ${response.status}: ${errText.slice(0, 200)}`);
-        }
-
-        const result = await response.json().catch(() => ({ ok: false, error: 'invalid agent response body' })) as
+        type AgentResult =
             | { ok: true; sessionId: string | null; aborted?: boolean }
             | { ok: false; sessionId: string | null; error: string; errorName?: string };
+
+        const callAgent = async (resume: string | null, content: string): Promise<AgentResult> => {
+            let response: Response;
+            try {
+                response = await fetch(`${AGENT_URL}/prompt`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        chatId: args.chatId,
+                        turnId,
+                        userMessageId: args.userMessageId,
+                        userContent: content,
+                        systemPrompt: expandedSystemPrompt,
+                        resumeSessionId: resume,
+                        model: llmConfig.model || 'claude-sonnet-4-6',
+                        enableChoicePrompts,
+                        enableSceneImages,
+                        enableItemIcons,
+                        enableDiceRolls,
+                        claudeCliPath: await dependencyPath('claudeCli'),
+                    }),
+                });
+            } catch (err) {
+                throw new Error(`Agent unreachable: ${err instanceof Error ? err.message : String(err)}`);
+            }
+
+            if (!response.ok) {
+                const errText = await response.text().catch(() => '');
+                throw new Error(`Agent transport error ${response.status}: ${errText.slice(0, 200)}`);
+            }
+
+            return await response.json().catch(() => ({ ok: false, sessionId: null, error: 'invalid agent response body' })) as AgentResult;
+        };
+
+        let result = await callAgent(resumeSessionId, userContent);
+
+        // The session id is a name for a file the CLI owns and prunes, so it
+        // can go missing while our copy of the id does not. The transcript is
+        // only ever a shortcut - the chat itself is the record - so rebuild the
+        // history and take the turn rather than dropping it. The same thing
+        // `loadAiTranscript` does when its blob will not parse.
+        if (!result.ok && result.errorName === 'SessionNotFound' && resumeSessionId !== null) {
+            log.server.warn(
+                `Agent session ${resumeSessionId.slice(0, 8)}… is gone for chat ${args.chatId}; `
+                + 'invalidating and retrying this turn with the full history.',
+            );
+            await invalidateAgentSession(args.chatId);
+            result = await callAgent(null, buildUserContent(true));
+        }
+
         if (!result.ok) {
             throw new Error(`Agent reported failure${result.errorName ? ` (${result.errorName})` : ''}: ${result.error}`);
         }

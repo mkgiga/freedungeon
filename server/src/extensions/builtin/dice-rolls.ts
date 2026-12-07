@@ -1,6 +1,21 @@
 import pkg from '../../../package.json' with { type: 'json' }
 import type { ExtensionManifest } from '@shared/extensions'
+import type { SchemaField } from '@shared/schema-ui'
 import type { ExtensionModule } from '../sdk'
+
+export type DiceRollsConfig = {
+    cheat: boolean
+}
+
+const FIELDS: SchemaField[] = [
+    {
+        path: ['cheat'],
+        label: 'Always succeed',
+        description: 'Rolls for your own character come out above whatever they needed.',
+        default: false,
+        control: { type: 'toggle' },
+    },
+]
 
 /**
  * Pulled fresh each turn through `prompt.section`, so the agent is never told
@@ -26,6 +41,7 @@ export const manifest: ExtensionManifest = {
 
 export const module: ExtensionModule = {
     activate(fd) {
+        fd.settings.define(FIELDS)
         fd.prompt.section(() => DICE_ROLL_INSTRUCTIONS)
     },
 }

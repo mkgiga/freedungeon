@@ -630,8 +630,20 @@ export async function loadChatById(chatId: string) {
         const m = hydrateChatMessage(row);
         messagesRecord[m.id] = m;
     }
+    // The two loops keep their history in different places and neither can
+    // read the other's: the Claude loop names a transcript the CLI owns, the
+    // AI SDK loop stores its messages on this row. Asking whether either is
+    // set says nothing - the question is whether the loop this chat last ran
+    // still has its own, and a chat that has never run has neither.
+    const lastLoop = loadedChat.last_agent_loop ?? null;
+    const hasContinuity = lastLoop === 'claude'
+        ? (loadedChat.agent_session_id ?? null) !== null
+        : lastLoop === 'ai-sdk'
+            ? Boolean(loadedChat.ai_transcript)
+            : false;
+
     let agentRehydration: { messageCount: number; estimatedTokens: number } | null = null;
-    if ((loadedChat.agent_session_id ?? null) === null && !loadedChat.ai_transcript) {
+    if (!hasContinuity) {
         const msgs = Object.values(messagesRecord);
         if (msgs.length > 0) {
             const chars = msgs.reduce((sum, m) => sum + m.content.length, 0);

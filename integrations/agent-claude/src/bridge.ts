@@ -46,6 +46,10 @@ export type RunAgentPromptResult =
     | { ok: true; sessionId: string | null; aborted?: boolean }
     | { ok: false; sessionId: string | null; error: string; errorName?: string };
 
+function isMissingSession(message: string): boolean {
+    return /No conversation found with session ID|Session .* not found/i.test(message);
+}
+
 export async function runAgentPrompt(args: PromptArgs): Promise<RunAgentPromptResult> {
     if (activeTurn) {
         return {
@@ -122,9 +126,14 @@ export async function runAgentPrompt(args: PromptArgs): Promise<RunAgentPromptRe
         const isAbort = abort.signal.aborted;
         if (!isAbort) {
             const e = err as { name?: string; message?: string };
+            const message = e?.message ?? String(err);
             caughtError = {
-                name: e?.name,
-                message: e?.message ?? String(err),
+                // The transcript this session id names lives on disk under the
+                // CLI's control, not ours, so it can be gone while the id we
+                // stored is not. Name that case so the caller can rebuild the
+                // history instead of losing the turn.
+                name: isMissingSession(message) ? 'SessionNotFound' : e?.name,
+                message,
             };
             console.error('Agent runAgentPrompt error:', caughtError.name, caughtError.message);
         }
