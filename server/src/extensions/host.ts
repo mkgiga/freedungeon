@@ -12,7 +12,7 @@ import { CurrentChat } from '../chat'
 import { execCommand } from '../agent'
 import { beginActivity, endActivity, updateActivity, withActivity } from '../activity'
 import { beginHold, endHold, holdWhile, releaseHoldsOf } from './holds'
-import { parseBlocks, serializeBlocks } from '@shared/blocks'
+import { blockRegistry, parseBlocks, serializeBlocks } from '@shared/blocks'
 import {
     backgroundEntry,
     isCoreId,
@@ -219,7 +219,14 @@ function buildHost(info: ExtensionInfo): FreedungeonHost {
             },
         },
 
-        blocks: { parse: parseBlocks, serialize: serializeBlocks },
+        blocks: {
+            parse: parseBlocks,
+            serialize: serializeBlocks,
+            define: (def) => {
+                const remove = blockRegistry.define(def)
+                return revocable(remove)
+            },
+        },
 
         activity: {
             run: withActivity,

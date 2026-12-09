@@ -2,8 +2,7 @@ import type { ChatMessage, GameStateContext } from '@shared/types';
 import { parseBlocks } from '../blocks';
 import { createInitialContext, applyBlockToCtx } from './scope';
 
-export { createInitialContext, createScope, applyBlockToCtx } from './scope';
-export type { ScopeBinding } from './scope';
+export { createInitialContext, applyBlockToCtx } from './scope';
 
 export type SharedTurnResult = {
     ctx: GameStateContext;

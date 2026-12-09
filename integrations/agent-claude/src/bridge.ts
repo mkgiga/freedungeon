@@ -16,10 +16,9 @@ export type PromptArgs = {
     systemPrompt: string;
     resumeSessionId: string | null;
     model: string;
+    enabledCommands?: string[];
     enableChoicePrompts?: boolean;
-    enableSceneImages?: boolean;
     enableItemIcons?: boolean;
-    enableDiceRolls?: boolean;
     claudeCliPath?: string | null;
     turnId: string;
 };
@@ -70,9 +69,8 @@ export async function runAgentPrompt(args: PromptArgs): Promise<RunAgentPromptRe
     consumeEndTurnRequest();
     consumeTurnState();
 
-    const enableSceneImages = args.enableSceneImages ?? false;
-    const enableDiceRolls = args.enableDiceRolls ?? false;
-    const mcpServer = buildGameStateMcpServer(args.enableChoicePrompts ?? false, enableSceneImages, args.enableItemIcons ?? false, enableDiceRolls);
+    const enabledCommands = args.enabledCommands ?? [];
+    const mcpServer = buildGameStateMcpServer(enabledCommands, args.enableChoicePrompts ?? false, args.enableItemIcons ?? false);
 
     let capturedSessionId: string | null = args.resumeSessionId;
     let caughtError: { name?: string; message: string } | null = null;
@@ -82,7 +80,7 @@ export async function runAgentPrompt(args: PromptArgs): Promise<RunAgentPromptRe
         options: {
             abortController: abort,
             mcpServers: { game_state: mcpServer },
-            allowedTools: allTools(enableSceneImages, enableDiceRolls),
+            allowedTools: allTools(enabledCommands),
             tools: [],
             systemPrompt: args.systemPrompt,
             model: args.model,

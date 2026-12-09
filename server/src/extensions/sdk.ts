@@ -1,7 +1,7 @@
 import type { ExtensionManifest } from '@shared/extensions'
 import type { ExtensionEventName, ExtensionEvents } from '@shared/extension-events'
 import type { SchemaField } from '@shared/schema-ui'
-import type { Block } from '@shared/blocks'
+import type { Block, BlockDef } from '@shared/blocks'
 import type { CommandName } from '@shared/game-state/commands'
 import type { AppState, ChatMessage } from '@shared/types'
 import type { ExtensionStore } from '../extension-state'
@@ -135,6 +135,19 @@ export type GameApi = {
 export type BlocksApi = {
     parse(content: string): Block[]
     serialize(blocks: Block[]): string
+
+    /**
+     * Add a block type of this extension's own - how it is written into a
+     * message, read back out, and what it does to game state. The app's own
+     * blocks are declared with this same call.
+     *
+     * A block is code, and both halves of the app need it: this is the server
+     * half, so messages containing the block survive a save and a reload and
+     * fold into game state. Declare the matching renderer in the browser half
+     * with `fd.ui.block`. While the extension is off neither exists, and a
+     * message that contains the block keeps everything around it.
+     */
+    define(def: BlockDef): () => void
 }
 
 /**

@@ -1,6 +1,8 @@
 import { createEffect, createRoot, on, onCleanup } from 'solid-js'
 import { createStore, produce } from 'solid-js/store'
 import { resolveExtensionConfig, type ExtensionInfo, type UiSlot } from '@shared/extensions'
+import { defineBlockMount, type BlockMount } from '../components/chat/blocks/registry'
+import { blockRegistry, type BlockDef } from '@shared/blocks'
 import { state } from '../state'
 import { trpc } from '../trpc'
 
@@ -48,7 +50,25 @@ export type FreedungeonClient = {
     }
 
     ui: {
+        /** Draw in one of the app's named places. */
         slot(slot: UiSlot, mount: SlotMount): () => void
+        /**
+         * Draw a block type of this extension's own. The feed looks renderers
+         * up by type, so this is the whole of it - no slot to claim, and
+         * nothing to place. Switching the extension off takes the renderer
+         * out, and messages that contain the block render everything else and
+         * leave a gap where it was.
+         */
+        block(type: string, mount: BlockMount): () => void
+    }
+
+    /**
+     * The message format. A block is code, and the browser parses messages
+     * too - to draw them - so the same definition the server half declares
+     * has to exist here as well, or the block has nothing to render from.
+     */
+    blocks: {
+        define(def: BlockDef): () => void
     }
 
     /** Reach this extension's own server side. Answered by `fd.onCall` there. */
@@ -92,6 +112,11 @@ function buildClient(info: ExtensionInfo, disposers: (() => void)[]): Freedungeo
             },
         },
         ui: {
+            block(type, mount) {
+                const remove = defineBlockMount(type, mount)
+                disposers.push(remove)
+                return remove
+            },
             slot(slot, mount) {
                 const entry: Contribution = { id, slot, mount, order: nextOrder++ }
                 setContributions('list', list => [...list, entry])
@@ -99,6 +124,13 @@ function buildClient(info: ExtensionInfo, disposers: (() => void)[]): Freedungeo
                     const at = list.indexOf(entry)
                     if (at !== -1) list.splice(at, 1)
                 }))
+                disposers.push(remove)
+                return remove
+            },
+        },
+        blocks: {
+            define(def) {
+                const remove = blockRegistry.define(def)
                 disposers.push(remove)
                 return remove
             },

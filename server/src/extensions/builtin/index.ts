@@ -3,6 +3,7 @@ import type { ExtensionModule } from '../sdk'
 import * as choicePrompts from './choice-prompts'
 import * as diceRolls from './dice-rolls'
 import * as imageGeneration from './image-generation'
+import * as webview from './webview'
 
 /**
  * The app's own optional behaviour, expressed as extensions - same manifest,
@@ -28,4 +29,5 @@ export const BUILTIN_EXTENSIONS: BuiltinExtension[] = [
     { manifest: choicePrompts.manifest, module: choicePrompts.module },
     { manifest: diceRolls.manifest, module: diceRolls.module },
     { manifest: imageGeneration.manifest, module: imageGeneration.module },
+    { manifest: webview.manifest, module: webview.module },
 ]

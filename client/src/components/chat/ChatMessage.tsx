@@ -1,4 +1,5 @@
-import { createMemo, For, Match, Show, Switch } from 'solid-js'
+import { createMemo, For, Show } from 'solid-js'
+import { Dynamic } from 'solid-js/web'
 import { MdFillMore_horiz } from 'solid-icons/md'
 import type { ChatMessage as ChatMessageType } from '@shared/types'
 import { parseBlocks, serializeBlocks, type Block } from './blocks'
@@ -7,29 +8,15 @@ import { Dropdown } from '../Dropdown'
 import { useModal } from '../Modal'
 import { Text } from '../typography/Text'
 import { Em } from '../typography/Em'
-import { SpeechBlock } from './blocks/SpeechBlock'
-import { TextBlock } from './blocks/TextBlock'
-import { ImageBlock } from './blocks/ImageBlock'
-import { PauseBlock } from './blocks/PauseBlock'
-import { WebviewBlock } from './blocks/WebviewBlock'
-import { RollRandomBlock } from './blocks/RollRandomBlock'
-import { UnformattedBlock } from './blocks/UnformattedBlock'
-import { NoOpContinueBlock } from './blocks/NoOpContinueBlock'
-import { DamageBlock } from './blocks/DamageBlock'
-import { HealBlock } from './blocks/HealBlock'
-import { GiveItemBlock } from './blocks/GiveItemBlock'
-import { TakeItemBlock } from './blocks/TakeItemBlock'
-import { UseItemBlock } from './blocks/UseItemBlock'
-import { TryUseBlock } from './blocks/TryUseBlock'
-import { InspectBlock } from './blocks/InspectBlock'
-import { SetLocationBlock } from './blocks/SetLocationBlock'
-import { ChoicePromptBlock } from './blocks/ChoicePromptBlock'
-import { ChoiceBlock } from './blocks/ChoiceBlock'
+import { blockRenderer } from './blocks/registry'
+import { registerBuiltinRenderers } from './blocks/builtin-renderers'
 import { latestMessageId } from './latest'
 import { extensionEnabled } from '@shared/extensions'
 import { state } from '../../state'
 import { usePlayback } from './playback'
 import { useRehydrationConfirm } from './rehydration'
+
+registerBuiltinRenderers()
 
 const SILENT_BLOCK_TYPES = new Set<Block['type']>([
     'enterActors', 'leaveActors', 'setHp', 'defineItem', 'setFlag', 'clearFlag',
@@ -158,126 +145,20 @@ export function ChatMessage(props: {
                         ref={(el) => markEntering(el, i())}
                         classList={{ 'chat-block-future': isFutureBlock(i()), 'block-container': true }}
                     >
-                        <Switch>
-                            <Match when={block.type === 'speech'}>
-                                <SpeechBlock
-                                    block={block as Extract<Block, { type: 'speech' }>}
-                                    onUpdate={(b) => updateBlock(i(), b)}
-                                    isActive={playback.isActiveBlock(props.message.id, i())}
-                                    onAdvance={() => playback.advance()}
-                                />
-                            </Match>
-                            <Match when={block.type === 'text'}>
-                                <TextBlock
-                                    block={block as Extract<Block, { type: 'text' }>}
-                                    onUpdate={(b) => updateBlock(i(), b)}
-                                    isActive={playback.isActiveBlock(props.message.id, i())}
-                                    onAdvance={() => playback.advance()}
-                                />
-                            </Match>
-                            <Match when={block.type === 'image'}>
-                                <ImageBlock
-                                    block={block as Extract<Block, { type: 'image' }>}
-                                    onUpdate={(b) => updateBlock(i(), b)}
-                                    prevBlock={precedingRendered(i())}
-                                    interactive={!isPlaying()}
-                                    messageId={props.message.id}
-                                />
-                            </Match>
-                            <Match when={block.type === 'pause'}>
-                                <PauseBlock
-                                    block={block as Extract<Block, { type: 'pause' }>}
-                                    onUpdate={(b) => updateBlock(i(), b)}
-                                    isActive={playback.isActiveBlock(props.message.id, i())}
-                                />
-                            </Match>
-                            <Match when={block.type === 'webview'}>
-                                <WebviewBlock
-                                    block={block as Extract<Block, { type: 'webview' }>}
-                                    onUpdate={(b) => updateBlock(i(), b)}
-                                />
-                            </Match>
-                            <Match when={block.type === 'rollRandom'}>
-                                <RollRandomBlock
-                                    block={block as Extract<Block, { type: 'rollRandom' }>}
-                                    isActive={playback.isActiveBlock(props.message.id, i())}
-                                />
-                            </Match>
-                            <Match when={block.type === 'unformatted'}>
-                                <UnformattedBlock
-                                    block={block as Extract<Block, { type: 'unformatted' }>}
-                                    onUpdate={(b) => updateBlock(i(), b)}
-                                />
-                            </Match>
-                            <Match when={block.type === 'noOpContinue'}>
-                                <NoOpContinueBlock
-                                    block={block as Extract<Block, { type: 'noOpContinue' }>}
-                                    onUpdate={(b) => updateBlock(i(), b)}
-                                />
-                            </Match>
-                            <Match when={block.type === 'damage'}>
-                                <DamageBlock
-                                    block={block as Extract<Block, { type: 'damage' }>}
-                                    onUpdate={(b) => updateBlock(i(), b)}
-                                />
-                            </Match>
-                            <Match when={block.type === 'heal'}>
-                                <HealBlock
-                                    block={block as Extract<Block, { type: 'heal' }>}
-                                    onUpdate={(b) => updateBlock(i(), b)}
-                                />
-                            </Match>
-                            <Match when={block.type === 'giveItem'}>
-                                <GiveItemBlock
-                                    block={block as Extract<Block, { type: 'giveItem' }>}
-                                    onUpdate={(b) => updateBlock(i(), b)}
-                                />
-                            </Match>
-                            <Match when={block.type === 'takeItem'}>
-                                <TakeItemBlock
-                                    block={block as Extract<Block, { type: 'takeItem' }>}
-                                    onUpdate={(b) => updateBlock(i(), b)}
-                                />
-                            </Match>
-                            <Match when={block.type === 'useItem'}>
-                                <UseItemBlock
-                                    block={block as Extract<Block, { type: 'useItem' }>}
-                                    onUpdate={(b) => updateBlock(i(), b)}
-                                />
-                            </Match>
-                            <Match when={block.type === 'tryUse'}>
-                                <TryUseBlock
-                                    block={block as Extract<Block, { type: 'tryUse' }>}
-                                    onUpdate={(b) => updateBlock(i(), b)}
-                                />
-                            </Match>
-                            <Match when={block.type === 'inspect'}>
-                                <InspectBlock
-                                    block={block as Extract<Block, { type: 'inspect' }>}
-                                    onUpdate={(b) => updateBlock(i(), b)}
-                                />
-                            </Match>
-                            <Match when={block.type === 'setLocation'}>
-                                <SetLocationBlock
-                                    block={block as Extract<Block, { type: 'setLocation' }>}
-                                    onUpdate={(b) => updateBlock(i(), b)}
-                                />
-                            </Match>
-                            <Match when={block.type === 'choicePrompt'}>
-                                <ChoicePromptBlock
-                                    block={block as Extract<Block, { type: 'choicePrompt' }>}
-                                    chosenIndex={chosenIndex()}
-                                    interactive={choiceEnabled() && isLatest() && chosenIndex() == null}
-                                    onChoose={(index) => chooseOption(index)}
-                                />
-                            </Match>
-                            <Match when={block.type === 'choice'}>
-                                <ChoiceBlock
-                                    block={block as Extract<Block, { type: 'choice' }>}
-                                    onUpdate={(b) => updateBlock(i(), b)}
-                                />
-                            </Match>
-                        </Switch>
+                        <Dynamic
+                            component={blockRenderer(block.type)}
+                            block={block}
+                            onUpdate={(b: Block) => updateBlock(i(), b)}
+                            isActive={playback.isActiveBlock(props.message.id, i())}
+                            onAdvance={() => playback.advance()}
+                            prevBlock={precedingRendered(i())}
+                            interactive={block.type === 'choicePrompt'
+                                ? choiceEnabled() && isLatest() && chosenIndex() == null
+                                : !isPlaying()}
+                            messageId={props.message.id}
+                            chosenIndex={chosenIndex() ?? null}
+                            onChoose={(index: number) => chooseOption(index)}
+                        />
                     </div>
                 )}
             </For>

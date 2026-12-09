@@ -2,7 +2,7 @@ import path from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { nanoid } from 'nanoid';
 import { Hono } from 'hono';
-import { COMMANDS, type CommandName } from '@shared/game-state/commands';
+import { COMMANDS, enabledCommandNames, type CommandName } from '@shared/game-state/commands';
 import { QUERIES, type QueryName } from '@shared/game-state/queries';
 import { applyBlockToCtx } from '@shared/game-state';
 import { parseBlocks, serializeBlocks, type Block } from '@shared/blocks';
@@ -615,10 +615,9 @@ async function runAiTurn(args: {
     userContent: string;
     llmConfig: LLMConfig;
     transcript: ModelMessage[];
+    enabledCommands: string[];
     enableChoicePrompts: boolean;
-    enableSceneImages: boolean;
     enableItemIcons: boolean;
-    enableDiceRolls: boolean;
 }) {
     const controller = new AbortController();
     inFlightAiTurns.set(args.turnId, controller);
@@ -629,10 +628,9 @@ async function runAiTurn(args: {
             userContent: args.userContent,
             llmConfig: args.llmConfig,
             transcript: args.transcript,
+            enabledCommands: args.enabledCommands,
             enableChoicePrompts: args.enableChoicePrompts,
-            enableSceneImages: args.enableSceneImages,
             enableItemIcons: args.enableItemIcons,
-            enableDiceRolls: args.enableDiceRolls,
             signal: controller.signal,
         });
         await saveAiTranscript(args.chatId, transcript);
@@ -705,6 +703,14 @@ async function runDispatch(
 
     const enableSceneImages = sceneImagesEnabled();
     const enableItemIcons = itemIconsEnabled();
+
+    // Decided once, here, and handed to whichever loop runs. Both used to
+    // re-derive it from the same booleans, which is two copies of one rule.
+    const enabledCommands = enabledCommandNames({
+        sceneImages: enableSceneImages,
+        diceRolls: enableDiceRolls,
+        webview: isExtensionActive('core.webview'),
+    });
 
     const currentLoop: 'claude' | 'ai-sdk' =
         llmConfig.provider === 'anthropic' ? 'claude'
@@ -814,10 +820,9 @@ async function runDispatch(
                         systemPrompt: expandedSystemPrompt,
                         resumeSessionId: resume,
                         model: llmConfig.model || 'claude-sonnet-4-6',
+                        enabledCommands,
                         enableChoicePrompts,
-                        enableSceneImages,
                         enableItemIcons,
-                        enableDiceRolls,
                         claudeCliPath: await dependencyPath('claudeCli'),
                     }),
                 });
@@ -861,10 +866,9 @@ async function runDispatch(
             userContent,
             llmConfig,
             transcript,
+            enabledCommands,
             enableChoicePrompts,
-            enableSceneImages,
             enableItemIcons,
-            enableDiceRolls,
         });
         log.server.info(`AI SDK turn complete for chat ${args.chatId}`);
         // The Claude loop announces its own end over RPC; this one has no

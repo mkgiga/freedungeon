@@ -79,17 +79,16 @@ class ToolFailure extends Error {
 
 export function buildAiSdkTools(
     chatId: string,
+    enabledCommands: string[],
     enableChoicePrompts: boolean,
-    enableSceneImages = false,
     enableItemIcons = false,
-    enableDiceRolls = false,
 ): Record<string, Tool> {
     const tools: Record<string, Tool> = {}
 
+    const allowed = new Set(enabledCommands)
     for (const [key, spec] of Object.entries(COMMANDS)) {
         if (key === 'choice_prompt') continue
-        if (key === 'generate_image' && !enableSceneImages) continue
-        if (key === 'roll_random' && !enableDiceRolls) continue
+        if (!allowed.has(key)) continue
         tools[spec.name] = tool({
             description: spec.description,
             inputSchema: jsonSchema(z.toJSONSchema(
@@ -139,15 +138,14 @@ export type AiSdkTurnArgs = {
     userContent: string
     llmConfig: LLMConfig
     transcript: ModelMessage[]
+    enabledCommands: string[]
     enableChoicePrompts: boolean
-    enableSceneImages: boolean
     enableItemIcons: boolean
-    enableDiceRolls: boolean
     signal: AbortSignal
 }
 
 export async function runAiSdkTurn(args: AiSdkTurnArgs): Promise<{ transcript: ModelMessage[] }> {
-    const tools = buildAiSdkTools(args.chatId, args.enableChoicePrompts, args.enableSceneImages, args.enableItemIcons, args.enableDiceRolls)
+    const tools = buildAiSdkTools(args.chatId, args.enabledCommands, args.enableChoicePrompts, args.enableItemIcons)
     const messages: ModelMessage[] = [...args.transcript, { role: 'user', content: args.userContent }]
 
     const result = await generateText({

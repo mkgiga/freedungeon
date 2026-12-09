@@ -318,6 +318,24 @@ export const COMMANDS = {
 
 export type CommandName = keyof typeof COMMANDS;
 
+/**
+ * The commands the agent may call this turn. One place, so the two loops
+ * cannot disagree about what is switched on, and so a command added later
+ * only has to say what it depends on here.
+ *
+ * `choice_prompt` is never offered: it is how `end_turn`'s choices are
+ * persisted, not something to call directly.
+ */
+export function enabledCommandNames(
+    features: { sceneImages: boolean; diceRolls: boolean; webview: boolean },
+): string[] {
+    return Object.keys(COMMANDS).filter(key =>
+        key !== 'choice_prompt'
+        && (key !== 'generate_image' || features.sceneImages)
+        && (key !== 'roll_random' || features.diceRolls)
+        && (key !== 'webview' || features.webview));
+}
+
 export type CommandFeatures = { itemIcons?: boolean };
 
 /**
