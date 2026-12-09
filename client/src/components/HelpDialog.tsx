@@ -15,7 +15,6 @@ export function HelpDialog(props: { initial?: DocRef }) {
     const preferences = usePreferences()
     const pickers = useAssetPickers()
 
-    /** No arguments by design: the whole segment after `app:` is the key. */
     const docActions: Record<string, () => void> = {
         preferences: () => preferences.open(),
         setPlayerActor: () => pickers.openPlayerCharacter(),
@@ -26,7 +25,6 @@ export function HelpDialog(props: { initial?: DocRef }) {
     const [slug, setSlug] = createSignal<string | null>(
         props.initial ? initial().slug : (viewport() === 'phone' ? null : DOCS[0]?.slug ?? null)
     )
-    // New object each time, so clicking the same anchor twice still scrolls.
     const [anchor, setAnchor] = createSignal<{ target?: string }>({ target: initial().anchor })
 
     const isPhone = () => viewport() === 'phone'
@@ -38,8 +36,6 @@ export function HelpDialog(props: { initial?: DocRef }) {
 
     let contentRef: HTMLDivElement | undefined
 
-    // Never write `anchor` here - the effect reads it, so it re-enters with no
-    // target and resets the scroll it just did.
     createEffect(() => {
         html()
         const { target } = anchor()
@@ -71,7 +67,6 @@ export function HelpDialog(props: { initial?: DocRef }) {
             return
         }
 
-        // Before the `#` branch; slugify strips `:`, so no anchor looks like this.
         if (href.startsWith(DOC_ACTION_PREFIX)) {
             e.preventDefault()
             const name = href.slice(DOC_ACTION_PREFIX.length)

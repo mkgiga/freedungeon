@@ -17,7 +17,6 @@ export type AppState = {
     userPreferences: UserPreferences;
     extensionState: Record<string, Record<string, unknown>>;
     extensions: Record<string, ExtensionInfo>;
-    /** Runtime only, like `activities`. Nothing survives a restart. */
     extensionHolds: Record<string, ExtensionHold>;
 }
 

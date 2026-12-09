@@ -40,9 +40,7 @@ export type DependencyState = {
     authUrl?: string
     awaitingCode?: boolean
     account?: string
-    /** Only wanted while the extension that claims it is switched on. */
     extension?: string
-    /** Only wanted while a config of this provider is the active one. */
     provider?: string
     required: boolean
 }

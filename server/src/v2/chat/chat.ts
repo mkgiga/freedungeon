@@ -10,10 +10,6 @@ import type { Chat } from '@shared/types'
 import { createInitialContext } from '@shared/game-state'
 import { getDefaultSystemPrompt } from '../../system-prompt'
 
-/**
- * Two reasons a turn can't start, refused in one place so the composer and the
- * server can't disagree about whether the button should have worked.
- */
 function assertTurnAllowed(): void {
     const held = heldTurns(state.extensionHolds)
     if (held.length > 0) {

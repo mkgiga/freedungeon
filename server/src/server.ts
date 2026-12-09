@@ -176,11 +176,6 @@ export function deleteState(...path: string[]) {
     io.emit('delete', { path: parentPath, key });
 }
 
-/**
- * Restored verbatim. An extension owns the shape of its own bag, so nothing
- * here knows what belongs in one - defaults are the extension's business, and
- * it applies them itself when it reads.
- */
 function seedExtensionState(stored: Record<string, Record<string, unknown>>) {
     for (const [key, values] of Object.entries(stored ?? {})) {
         setState('extensionState', key, values);

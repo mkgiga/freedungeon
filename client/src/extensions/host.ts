@@ -43,7 +43,6 @@ export type FreedungeonClient = {
     readonly id: string
     readonly manifest: ExtensionInfo['manifest']
 
-    /** Live application state. Read-only here: the client never writes state. */
     readonly state: typeof state
     readonly settings: {
         readonly values: Record<string, unknown>
@@ -51,31 +50,16 @@ export type FreedungeonClient = {
     }
 
     ui: {
-        /** Draw in one of the app's named places. */
         slot(slot: UiSlot, mount: SlotMount): () => void
-        /**
-         * Draw a block type of this extension's own. The feed looks renderers
-         * up by type, so this is the whole of it - no slot to claim, and
-         * nothing to place. Switching the extension off takes the renderer
-         * out, and messages that contain the block render everything else and
-         * leave a gap where it was.
-         */
         block(type: string, mount: BlockMount): () => void
     }
 
-    /**
-     * The message format. A block is code, and the browser parses messages
-     * too - to draw them - so the same definition the server half declares
-     * has to exist here as well, or the block has nothing to render from.
-     */
     blocks: {
         define(def: BlockDef): () => void
     }
 
-    /** Reach this extension's own server side. Answered by `fd.onCall` there. */
     call(name: string, args?: Record<string, unknown>): Promise<unknown>
 
-    /** Re-run `react` whenever `read` returns something new. */
     watch<T>(read: () => T, react: (value: T) => void): () => void
 
     log(message: string): void
@@ -162,8 +146,6 @@ async function start(info: ExtensionInfo): Promise<void> {
     if (running.has(id) || (!info.contentUrl && !builtin)) return
 
     const disposers: (() => void)[] = []
-    // Claimed before the import resolves, so a rapid off/on cannot start the
-    // same extension twice.
     running.set(id, { dispose: () => { for (const d of disposers.reverse()) d() } })
 
     try {

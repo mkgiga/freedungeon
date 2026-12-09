@@ -8,9 +8,7 @@ import type { ChatMessage, GameStateContext } from './types'
  * (`fd.prompt.section`, `fd.prompt.scope`) instead.
  */
 export type ExtensionEvents = {
-    /** Every extension is loaded and the server is listening. */
     'app.ready': Record<string, never>
-    /** Sent on SIGINT/SIGTERM, synchronously, just before exit. */
     'app.shutdown': Record<string, never>
 
     'chat.created': { chatId: string }
@@ -23,7 +21,6 @@ export type ExtensionEvents = {
     'turn.start': { chatId: string; userMessageId: string; userContent: string }
     'turn.end': { chatId: string }
 
-    /** One agent tool call, after its effects landed in game state. */
     'command.executed': {
         chatId: string
         command: string

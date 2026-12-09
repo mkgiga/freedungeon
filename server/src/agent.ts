@@ -35,17 +35,6 @@ let agentProcess: ChildProcess | null = null;
 
 const NO_AGENT = 'The agent process has not been started.';
 
-/**
- * Why the server has to prove the agent is its own: the port is fixed, and on
- * Windows a kill doesn't run exit handlers, so an agent stranded by a previous
- * run keeps listening. Our own child then dies of EADDRINUSE and the stranded
- * one answers `/prompt` with a 200 - running whatever code and whatever
- * environment it was started with. That is invisible from here, and it is how
- * a switch like auto-memory can look enabled again long after being turned
- * off. A token we hand only our own child tells the two apart.
- *
- * Holds the reason the agent is unusable, or null once it has answered.
- */
 let agentFault: Promise<string | null> = Promise.resolve(NO_AGENT);
 
 export async function spawnAgentProcess() {
@@ -66,13 +55,6 @@ export async function spawnAgentProcess() {
             AGENT_PORT: String(AGENT_PORT),
             SERVER_RPC_URL: `http://127.0.0.1:${process.env.FREEDUNGEON_PORT ?? process.env.SERVER_PORT ?? 8078}/agent-rpc`,
             ...(claudeCli ? { CLAUDE_CLI_PATH: claudeCli } : {}),
-            // The dungeon master must not keep notes between sessions. Auto
-            // memory is on by default and keyed to the git repository, so every
-            // chat would share one memory directory and recall actors and notes
-            // the user has since deleted. `bridge.ts` asks for the same thing
-            // per call through `settings.autoMemoryEnabled`; this is the belt
-            // to that braces, and it is the stronger of the two - the CLI
-            // checks the variable before it reads any settings layer.
             CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
             AGENT_TOKEN: token,
         },
@@ -277,10 +259,6 @@ export async function execCommand(
 
     const effects: string[] = [];
     const ctxBefore = JSON.parse(JSON.stringify(state.currentChat.gameState));
-    // Inside the draft, not on the live store. Mutating `state` directly and
-    // then assigning it back emits nothing Immer can see as a change, so the
-    // client kept last turn's game state until the next turn's `runTurn`
-    // replay happened to assign a fresh object.
     mutate(s => { applyBlockToCtx(s.currentChat.gameState, block, effects) });
 
     const messageId = nanoid();
@@ -328,14 +306,6 @@ export async function execCommand(
     };
 }
 
-/**
- * Patch one message's blocks from a job that finished after the fact.
- *
- * The chat the job belongs to may no longer be the loaded one by the time the
- * backend answers, so a background chat is written straight to the database -
- * the store copy is rebuilt from it on the next load. `rewrite` returns null
- * to abandon the patch when the block it wanted is gone or already filled.
- */
 async function patchMessageBlocks(
     chatId: string,
     messageId: string,
@@ -383,8 +353,6 @@ async function attachItemIcon(chatId: string, messageId: string, key: string, ur
     });
     if (!patched) return;
 
-    // Only the loaded chat has a live game state; a background chat rebuilds
-    // its own from the message log the next time it is opened.
     if (state.currentChat.id !== chatId) return;
     const defs = state.currentChat.gameState.itemDefs;
     if (defs?.[key]) {
@@ -581,14 +549,6 @@ function wrapWithHistoryPreamble(
     ].join('\n');
 }
 
-/**
- * The turn the UI is currently showing as in-flight. Everything that ends a
- * turn - the sidecar's announce, the dispatch promise settling, an explicit
- * cancel - has to prove it owns this one before clearing it. A turn that was
- * cancelled still takes time to unwind, and without the check its teardown
- * lands on whatever turn started in the meantime and declares the app idle
- * while that one is still streaming.
- */
 let activeTurn: { id: string; chatId: string } | null = null;
 
 function beginTurn(chatId: string): string {
@@ -694,8 +654,6 @@ async function runDispatch(
     const enableChoicePrompts = isExtensionActive('core.choicePrompts');
     const enableDiceRolls = isExtensionActive('core.diceRolls');
 
-    // A template that never names the macro still gets what extensions
-    // contributed, so switching one on works whatever prompt is in use.
     if (!macroFeatures['EXTENSION_PROMPT_SECTIONS']) {
         const sections = promptSections();
         if (sections.length > 0) expandedSystemPrompt += `\n\n${sections.join('\n\n')}`;
@@ -704,8 +662,6 @@ async function runDispatch(
     const enableSceneImages = sceneImagesEnabled();
     const enableItemIcons = itemIconsEnabled();
 
-    // Decided once, here, and handed to whichever loop runs. Both used to
-    // re-derive it from the same booleans, which is two copies of one rule.
     const enabledCommands = enabledCommandNames({
         sceneImages: enableSceneImages,
         diceRolls: enableDiceRolls,
@@ -766,9 +722,6 @@ async function runDispatch(
             body: directorNote,
         });
     }
-    // Built on demand rather than once: a resume that turns out to name a
-    // transcript the CLI no longer has must be retried with the whole history
-    // in the prompt, and that is the same content with the preamble put back.
     const buildUserContent = (withPreamble: boolean) => {
         const base = withPreamble
             ? wrapWithHistoryPreamble(
@@ -840,11 +793,6 @@ async function runDispatch(
 
         let result = await callAgent(resumeSessionId, userContent);
 
-        // The session id is a name for a file the CLI owns and prunes, so it
-        // can go missing while our copy of the id does not. The transcript is
-        // only ever a shortcut - the chat itself is the record - so rebuild the
-        // history and take the turn rather than dropping it. The same thing
-        // `loadAiTranscript` does when its blob will not parse.
         if (!result.ok && result.errorName === 'SessionNotFound' && resumeSessionId !== null) {
             log.server.warn(
                 `Agent session ${resumeSessionId.slice(0, 8)}… is gone for chat ${args.chatId}; `
@@ -871,8 +819,6 @@ async function runDispatch(
             enableItemIcons,
         });
         log.server.info(`AI SDK turn complete for chat ${args.chatId}`);
-        // The Claude loop announces its own end over RPC; this one has no
-        // announcement channel, so the hook fires where the turn actually ends.
         endTurn(turnId);
         emit('turn.end', { chatId: args.chatId });
     }
@@ -905,9 +851,6 @@ export async function cancelAgentTurn() {
             log.server.warn(`Agent cancel returned ${response.status}`);
         }
     } catch (err) {
-        // Waiting on the agent is what keeps a dead turn from clearing its
-        // successor's flag, but it must not be able to stand on the button
-        // forever: an agent that will not answer gives up its claim instead.
         log.server.error(`Agent cancel failed: ${err instanceof Error ? err.message : String(err)}`);
         endTurn(turn.id);
     }

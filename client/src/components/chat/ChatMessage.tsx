@@ -56,9 +56,6 @@ export function ChatMessage(props: {
 
     const isPlaying = () => props.message.id === playback.playingMessageId()
 
-    // A block that is already showing when it mounts in a message that arrived
-    // live animates in; one held back by playback gets the reveal transition
-    // instead. Indexes are remembered so an edit's re-parse doesn't replay it.
     const isLive = playback.isLiveMessage(props.message.id)
     const mountedBlocks = new Set<number>()
     const markEntering = (el: HTMLDivElement, i: number) => {

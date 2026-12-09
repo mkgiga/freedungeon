@@ -1,27 +1,10 @@
-/**
- * Strips comments from the TypeScript sources. Keeps toolchain directives and
- * JSDoc on exported declarations.
- *
- *   bun scripts/strip-comments.ts --dry-run   report only
- *   bun scripts/strip-comments.ts             rewrite in place
- *   bun scripts/strip-comments.ts --all       also drop JSDoc on exports
- *
- * Walks AST nodes rather than scanning tokens: `/*` inside JSX text is literal
- * text, not a comment. Only sees tracked files. Each file's AST is compared
- * before and after and a mismatch skips the file rather than writing it.
- */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 
-// The root workspace has no dependencies of its own; typescript belongs to the
-// client. Resolved from there rather than added to the root, so a maintenance
-// script doesn't put a compiler in the repo's dependency list.
 const ts: typeof import('typescript') =
     createRequire(new URL('../client/package.json', import.meta.url))('typescript')
 
-/** Comments the toolchain reads as instructions. Removing one changes what the
- *  code does, so they are never prose and never eligible. */
 const DIRECTIVE =
     /@ts-|eslint-|tslint:|prettier-ignore|@vite-ignore|webpackChunk|^\/\/\/\s*<reference|@license|@preserve|sourceMappingURL|@__PURE__|c8 ignore|istanbul|@jsx|use strict/
 
@@ -35,19 +18,11 @@ function sourceFile(path: string, text: string) {
         path,
         text,
         ts.ScriptTarget.Latest,
-        /* setParentNodes */ true,
+true,
         path.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
     )
 }
 
-/**
- * A shape that survives losing comments, so two versions of a file can be
- * compared for real difference.
- *
- * Two JSX allowances: comment-only expression containers are elided, and
- * adjacent text is accumulated rather than counted per node - removing a
- * container merges the text either side of it. Neither can hide a real change.
- */
 function signature(sf: ts.SourceFile): string[] {
     const out: string[] = []
     let jsxText = ''
@@ -103,16 +78,10 @@ function commentRanges(sf: ts.SourceFile, text: string, keep: Set<string>): Rang
     }
 
     const visit = (node: ts.Node) => {
-        // A node's leading trivia is scanned from the end of the previous token.
-        // Inside JSX that previous token can be markup text, where `/*` is not a
-        // comment at all — so these nodes are left alone and their real comments
-        // are reached through the expression containers below.
         if (node.kind !== ts.SyntaxKind.JsxText) {
             for (const r of ts.getLeadingCommentRanges(text, node.pos) ?? []) consider(r)
             for (const r of ts.getTrailingCommentRanges(text, node.end) ?? []) consider(r)
         }
-        // `{/* … */}` is an expression container holding nothing. Deleting only
-        // the comment would leave a bare `{}` behind, so the whole node goes.
         if (ts.isJsxExpression(node) && !node.expression) {
             found.set(`jsx:${node.pos}`, { pos: node.getStart(sf), end: node.end })
         }
@@ -123,10 +92,6 @@ function commentRanges(sf: ts.SourceFile, text: string, keep: Set<string>): Rang
     return [...found.values()].sort((a, b) => a.pos - b.pos)
 }
 
-/**
- * Widen a range to swallow the line it sits on, when nothing else is on it.
- * Without this every removed comment leaves an indented blank line behind.
- */
 function widenToWholeLines(text: string, r: Range): Range {
     let { pos, end } = r
 
@@ -138,13 +103,11 @@ function widenToWholeLines(text: string, r: Range): Range {
     while (after < text.length && (text[after] === ' ' || text[after] === '\t')) after++
 
     if (/^\s*$/.test(before) && (after >= text.length || text[after] === '\n' || text[after] === '\r')) {
-        // The comment owns the line: take the indent and the line break too.
         pos = lineStart
         end = after
         if (text[end] === '\r') end++
         if (text[end] === '\n') end++
     } else {
-        // Trailing comment after code — leave the line, drop the gap before it.
         while (pos > lineStart && (text[pos - 1] === ' ' || text[pos - 1] === '\t')) pos--
         end = after
     }
@@ -172,11 +135,6 @@ function strip(path: string, text: string): { next: string; removed: number } | 
     for (let i = widened.length - 1; i >= 0; i--) {
         next = next.slice(0, widened[i]!.pos) + next.slice(widened[i]!.end)
     }
-    // Two statements separated by a blank line, a comment, and another blank
-    // line come out with a double gap. Collapse those; leave single ones.
-    // The line break is captured rather than written literally — this repo's
-    // working tree is a mix of LF and CRLF, and a hardcoded \n would silently
-    // convert whichever files it touched.
     next = next.replace(/(\r?\n)[ \t]*\r?\n([ \t]*\r?\n)+/g, '$1$1')
 
     return { next, removed: ranges.length }

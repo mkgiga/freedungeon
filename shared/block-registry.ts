@@ -7,36 +7,17 @@ import type { GameStateContext } from './types'
  * citizen of the format - there is no other way to add one.
  */
 export type BlockDef<B extends { type: string } = any> = {
-    /** The `block.type` discriminator, and the default verb. */
     type: string
-    /** The function name in message source, when it differs from `type`. */
     verb?: string
-    /**
-     * Turn one call in a message into a block. Returning nothing drops it,
-     * which is how a retired verb stays readable without coming back.
-     */
     parse: (...args: any[]) => B | void
-    /** Turn the block back into the call that produces it. */
     serialize: (block: B) => string
-    /** Drop the block on the way out - an empty line of text, say. */
     keep?: (block: B) => boolean
-    /**
-     * Fold the block into game state. `effects` is what the agent is told came
-     * of its call, so push a line per observable change and nothing for a
-     * block that only draws something.
-     */
     apply?: (block: B, ctx: GameStateContext, effects: string[]) => void
 }
 
 export class BlockRegistry {
     private byVerb = new Map<string, BlockDef>()
     private byType = new Map<string, BlockDef>()
-    /**
-     * Bumped on every change. A parse is cached by content, and the same
-     * content means different blocks before and after an extension registers
-     * its verb - without this the first read of a message would be the one
-     * that sticks, and the block would never recover from being unknown.
-     */
     private revision = 0
 
     version(): number {
@@ -91,11 +72,6 @@ export type UnknownBlock = { type: typeof UNKNOWN_BLOCK; verb: string; args: unk
 
 const CALLABLE_NAME = /^[A-Za-z_$][\w$]*$/
 
-/**
- * Which extension last claimed a verb, remembered past its deactivation so a
- * block left behind can say what it is waiting for rather than only that
- * nobody knows.
- */
 const owners = new Map<string, string>()
 
 export function rememberBlockOwner(verb: string, owner: string): void {
@@ -117,12 +93,6 @@ export function serializeUnknown(block: UnknownBlock): string {
     return `${block.verb}(${args.join(', ')});`
 }
 
-/**
- * Stands in for anything the content names that we do not define. It is
- * callable, constructible, and every property of it is itself, so a whole
- * expression built on an unknown name collapses instead of throwing partway
- * through and taking the rest of the message with it.
- */
 const VOID: any = new Proxy(function () {} as unknown as object, {
     apply: () => VOID,
     construct: () => VOID,
@@ -169,16 +139,11 @@ export function runParse(content: string, registry: BlockRegistry): unknown[] {
             if (key === Symbol.unscopables) return undefined
             if (key in target) return (target as any)[key]
             if (typeof key === 'string' && CALLABLE_NAME.test(key)) {
-                // Records the call and still yields VOID, so an unknown name
-                // used as a value - or chained off - behaves as before.
                 return (...args: unknown[]) => {
                     out.push({ type: UNKNOWN_BLOCK, verb: key, args })
                     return VOID
                 }
             }
-            // `undefined` and friends are ordinary identifiers, not keywords,
-            // so closing the scope would shadow them and quietly turn a real
-            // value into a stand-in.
             if (key === 'undefined') return undefined
             if (key === 'NaN') return NaN
             if (key === 'Infinity') return Infinity

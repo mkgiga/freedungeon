@@ -119,11 +119,6 @@ export function allTools(enabledCommands: string[]): string[] {
     return [...cmds, ...queries, 'mcp__game_state__end_turn'];
 }
 
-/**
- * Which commands the agent may call is decided by the server - it is the only
- * side that knows what is switched on - and arrives as a list. Re-deriving the
- * rules here is how the two loops drifted apart before.
- */
 function commandEntries(enabledCommands: string[]): [string, (typeof COMMANDS)[keyof typeof COMMANDS]][] {
     const allowed = new Set(enabledCommands);
     return Object.entries(COMMANDS).filter(([key]) => allowed.has(key));

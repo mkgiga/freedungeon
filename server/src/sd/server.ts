@@ -82,11 +82,6 @@ export function ensureSdServer(): Promise<void> {
     return starting
 }
 
-/**
- * Resolves when the process answers, throws with its output when it dies first.
- * A device that cannot run a requested kernel fails here, during context
- * creation, rather than degrading - which is why the caller gets to retry.
- */
 async function launch(flags: string[], why: string): Promise<void> {
     const args = [
         '--diffusion-model', path.join(MODELS_DIR, SD_MODELS.diffusion.file),

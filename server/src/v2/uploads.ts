@@ -89,9 +89,6 @@ uploadsRouter.get('/:filename', async (c) => {
  * and nothing in this app ever removes an upload.
  */
 export async function flipUpload(url: string): Promise<string | null> {
-    // Only ever reads a plain filename out of the uploads directory. The name
-    // is caller-supplied, so anything carrying a path separator or traversal
-    // is refused outright instead of being joined onto UPLOADS_DIR.
     const name = url.startsWith('/uploads/') ? url.slice('/uploads/'.length) : null
     if (!name || !/^[A-Za-z0-9._-]+$/.test(name)) return null
 
@@ -101,7 +98,6 @@ export async function flipUpload(url: string): Promise<string | null> {
     const input = await Bun.file(filePath).arrayBuffer()
     if (!await isImage(input)) return null
 
-    // .flop() is the horizontal mirror; sharp's .flip() is the vertical one.
     const flipped = await sharp(Buffer.from(input)).flop().png().toBuffer()
 
     const { url: newUrl } = await storeUpload(

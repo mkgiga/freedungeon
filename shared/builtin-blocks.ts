@@ -8,11 +8,6 @@ import type {
     UseItemBlock,
 } from './blocks'
 
-/**
- * The app's own blocks, registered the way an extension registers one. There
- * is no privileged path: if something cannot be expressed here, an extension
- * could not express it either, which is the point.
- */
 const BUILTIN: BlockDef[] = [
     {
         type: 'text',

@@ -87,12 +87,6 @@ export async function runAgentPrompt(args: PromptArgs): Promise<RunAgentPromptRe
             permissionMode: 'bypassPermissions',
             ...(args.resumeSessionId ? { resume: args.resumeSessionId } : {}),
             settingSources: [],
-            // The flag-settings layer, which the CLI honours even with
-            // `settingSources: []` - unlike the user's settings.json, which
-            // that same option shuts out. Set here rather than only in the
-            // environment because the env var in `spawnAgentProcess` reaches
-            // an agent the server itself spawned and nothing else; this
-            // travels with the call, whatever started the process.
             settings: { autoMemoryEnabled: false },
             persistSession: true,
             ...((args.claudeCliPath || process.env.CLAUDE_CLI_PATH)
@@ -102,16 +96,6 @@ export async function runAgentPrompt(args: PromptArgs): Promise<RunAgentPromptRe
     });
 
     try {
-        // `end_turn` has to be binding, not advisory. The model gets "Turn
-        // ended." back as an ordinary tool result and will happily call more
-        // tools and narrate another beat; the SDK only stops when the model
-        // stops, so reading on produces a second turn the user never asked
-        // for. We stop reading instead - the same thing the AI SDK loop does
-        // with `stopWhen: [hasToolCall('end_turn')]`.
-        //
-        // Not immediately, though: end_turn's own tool_result wrapper carries
-        // the fork anchor `flushTurnState` needs, and it arrives one message
-        // later. So we wait for exactly that, then stop.
         let endTurnPending = false;
         for await (const msg of q) {
             const wasToolResultWrapper = await handleSdkMessage(msg, args, (sessionId) => {
@@ -126,10 +110,6 @@ export async function runAgentPrompt(args: PromptArgs): Promise<RunAgentPromptRe
             const e = err as { name?: string; message?: string };
             const message = e?.message ?? String(err);
             caughtError = {
-                // The transcript this session id names lives on disk under the
-                // CLI's control, not ours, so it can be gone while the id we
-                // stored is not. Name that case so the caller can rebuild the
-                // history instead of losing the turn.
                 name: isMissingSession(message) ? 'SessionNotFound' : e?.name,
                 message,
             };
@@ -178,7 +158,6 @@ async function flushTurnState(chatId: string, userMessageId: string, fallbackSes
     await rpcAnnounceTurnClosed(chatId, messageIds, trailingWrapperUuid, sessionId);
 }
 
-/** True when this message was a tool_result wrapper - see the loop above. */
 async function handleSdkMessage(
     msg: SDKMessage,
     args: PromptArgs,

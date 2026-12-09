@@ -31,12 +31,6 @@ type ToastAPI = {
     dismiss: (id: string) => void
 }
 
-/**
- * Module scope, not context. There is one toast stack for the whole app, and a
- * context would also have to sit above every caller - which it can't: this
- * provider needs ModalProvider above it (see `runAction`), while modal content
- * needs to raise toasts. Anything rendered through a Portal was unreachable.
- */
 const [toasts, setToasts] = createSignal<ToastEntry[]>([])
 let nextId = 0
 

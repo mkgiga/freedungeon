@@ -96,11 +96,6 @@ registry.set('GAME_STATE', { kind: 'fn', fn: () => {
     return getCurrentTurnResult()?.systemPromptGameState ?? '';
 } });
 
-/**
- * Where every active extension's contributed system prompt lands. A template
- * that names it gets them in id order; one that doesn't still gets them, since
- * `dispatchPromptToAgent` appends whatever this macro didn't emit.
- */
 registry.set('EXTENSION_PROMPT_SECTIONS', { kind: 'fn', fn: () => {
     return promptSections().join('\n\n')
 } });
@@ -109,7 +104,6 @@ type ScopeBuilder = () => unknown
 
 const scopeBuilders = new Map<string, ScopeBuilder>()
 
-/** Middle segments are dropped: "Ada B. Lovelace" -> Ada, Lovelace. */
 function splitName(name: string): { firstName: string; lastName: string } {
     const parts = name.trim().split(/\s+/).filter(p => p.length > 0)
     return {
@@ -290,12 +284,6 @@ function evaluateMacroCall(inner: string, ctx: EvalContext): string {
     }
 }
 
-/**
- * An unknown name is left verbatim rather than throwing. Note and description
- * text is expanded through here, so any `{{ ... }}` a user happens to write
- * would otherwise fail their whole turn. A misspelt *call* still throws - prose
- * rarely contains `name()` inside braces, so there the typo is worth surfacing.
- */
 function evaluateScopeAccess(pathExpr: string, raw: string, ctx: EvalContext): string {
     const parts = pathExpr.split('.').map(p => p.trim()).filter(p => p.length > 0)
     const [head, ...rest] = parts

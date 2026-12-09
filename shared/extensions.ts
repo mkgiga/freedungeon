@@ -12,9 +12,7 @@ export type ExtensionManifest = {
     description?: string
     author?: string
     main: string
-    /** Server entry. Falls back to `main`. */
     background?: string
-    /** Browser entry, served to the page while the extension is active. */
     content?: string
 }
 
@@ -43,28 +41,11 @@ export type UiSlot = keyof typeof UI_SLOTS
 export type ExtensionInfo = {
     manifest: ExtensionManifest
     status: ExtensionStatus
-    /** Empty for built-ins - they ship in the bundle, not on disk. */
     dir: string
-    /** Built-ins cannot be uninstalled and are always listed. */
     builtIn: boolean
-    /**
-     * The app doesn't work without it, so it has no switch - not a disabled
-     * one, none. Distinct from `builtIn`: choice prompts ship with the app and
-     * are still entirely optional.
-     *
-     * Only a built-in can claim this. It is set where the built-in is
-     * registered, never read from a manifest, so a dropped-in folder cannot
-     * make itself unremovable.
-     */
     required: boolean
     error?: string
-    /**
-     * Registered from `activate`, so an extension that isn't running has none.
-     * That is the same rule the settings form already followed: there is
-     * nothing to configure about something that isn't on.
-     */
     settings: SchemaField[]
-    /** Served URL of the browser entry, present only while active. */
     contentUrl?: string
 }
 
@@ -73,10 +54,6 @@ export type ExtensionConfig = {
     values: Record<string, unknown>
 }
 
-/**
- * Lowercase head per segment, camelCase tail - `core.choicePrompts` and
- * `com.example.dice-roller` both read as one identifier.
- */
 const ID_PATTERN = /^[a-z][a-zA-Z0-9]*(?:[.-][a-z][a-zA-Z0-9]*)+$/
 
 /** Built-ins own this prefix; a dropped-in folder cannot claim it. */

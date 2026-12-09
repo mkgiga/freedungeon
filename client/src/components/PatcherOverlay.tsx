@@ -14,8 +14,6 @@ import { useToast } from './Toast'
  * action that triggered it stays refused either way.
  */
 export function PatcherOverlay() {
-    // Relevance first: a file no selected feature or provider wants must never
-    // take the screen, however it is doing.
     const relevant = () => {
         const activeProvider = state.assets.llmConfigs[state.userPreferences.activeLLMConfigId!]?.provider
         return Object.values(state.dependencies ?? {})

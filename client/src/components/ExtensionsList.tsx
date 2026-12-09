@@ -102,8 +102,6 @@ export function ExtensionsList() {
                                 />
                             }
                         >
-                            {/* No switch rather than a dead one: a checkbox that
-                                refuses to move reads as broken. */}
                             <div class="extension-head">
                                 <span
                                     class="extension-badge"

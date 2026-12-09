@@ -78,8 +78,6 @@ export function ActorEditor(props: {
         }
     )
 
-    // Rethrows after reporting: callers that close a modal on success have to
-    // stay open on failure, and the draft is only in memory.
     const save = async () => {
         try {
             const result = await trpc.actors.upsert.mutate({

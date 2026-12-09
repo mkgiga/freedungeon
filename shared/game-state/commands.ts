@@ -143,10 +143,6 @@ export const COMMANDS = {
                 threshold: z.number().int().min(1).max(99).describe('The roll must come out strictly above this to succeed, so the odds of success are 100 minus this number: 25 for something they should manage, 50 for a genuine coin flip, 80 for a long shot.'),
             })).min(1).describe('One entry per independent roll.'),
         }),
-        // The only impure `toBlock`: the dice are thrown here, once, on the
-        // server, and the outcome is serialized into the block. Re-parsing a
-        // stored message therefore replays the same numbers instead of
-        // quietly rerolling history on every render.
         toBlock: (args) => ({
             type: 'rollRandom',
             title: args.title,

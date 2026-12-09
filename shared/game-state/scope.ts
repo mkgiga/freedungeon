@@ -1,6 +1,4 @@
 import type { GameStateContext } from '@shared/types';
-// Relative, not `@shared/...`: this is a value import, so it has to resolve
-// at runtime, and the alias only exists inside the server and client packages.
 import type { Block } from '../blocks';
 import { blocks, runApply } from '../block-registry';
 import { registerBuiltinBlocks } from '../builtin-blocks';

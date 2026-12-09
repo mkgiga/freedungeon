@@ -18,16 +18,6 @@ import { ChoicePromptBlock } from './ChoicePromptBlock'
 import { ChoiceBlock } from './ChoiceBlock'
 import { UnknownBlock } from './UnknownBlock'
 
-/**
- * The app's own block renderers, registered through the same call an
- * extension uses. Each takes the full render context and reads the part it
- * needs, so the feed can look one up by type instead of naming them all.
- *
- * A block type absent from here draws nothing, which is what a state-only
- * block already did. A block nobody can even read is a different case: the
- * parse keeps it as `unknown` and it is drawn as a placeholder, because the
- * message still contains it and will still contain it after a re-save.
- */
 const BUILTIN: Record<string, BlockRenderer> = {
     speech: SpeechBlock as BlockRenderer,
     text: TextBlock as BlockRenderer,

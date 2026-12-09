@@ -46,9 +46,6 @@ export function PlaybackProvider(props: { children: JSX.Element }) {
     const markSeen = (id: string) => { seenAssistantIds.add(id); setSeenVersion(v => v + 1) }
     const isMessageRevealed = (id: string) => { seenVersion(); return seenAssistantIds.has(id) }
 
-    // Messages that were already there when the chat opened; anything else
-    // arrived while it was on screen. Captured lazily as well as on chat
-    // switch, because a user message can render before the effect below runs.
     let baseline: { chatId: string; ids: Set<string> } | null = null
     const captureBaseline = () => {
         baseline = { chatId: state.currentChat.id, ids: new Set(Object.keys(state.currentChat.messages)) }
@@ -156,9 +153,6 @@ export function PlaybackProvider(props: { children: JSX.Element }) {
             if (!candidate || sortByCreatedAt(m, candidate) < 0) candidate = m
         }
         if (!candidate) return
-        // Only reached for a message that has not been seen before, so opening
-        // an existing chat stays silent — the effect below marks its whole
-        // backlog seen without coming through here.
         playCue('message')
         markSeen(candidate.id)
         setPlayingMessageId(candidate.id)

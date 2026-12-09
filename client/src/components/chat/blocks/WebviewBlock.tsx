@@ -7,15 +7,6 @@ const IFRAME_BASE_CSS = `
   body { margin: 0; background: transparent; }
 `
 
-/**
- * The frame is sandboxed without allow-same-origin, so it has an opaque origin
- * and the page cannot reach into it to measure anything. The content measures
- * itself instead and posts the number out.
- *
- * It reports body's own border-box height rather than any scrollHeight: a
- * scrollHeight is at least the viewport's, so feeding it back as the frame
- * height would ratchet upward and never come back down.
- */
 const MEASURE_SCRIPT = `
   (function () {
     var last = -1
@@ -49,7 +40,6 @@ export function WebviewBlock(props: {
             + `<body>${props.block.html}${script}<script>${MEASURE_SCRIPT}<\/script></body></html>`
     })
 
-    // Only ever down. Giving a wide screen a magnified frame would just blur it.
     const scale = () => Math.min(1, available() / WEBVIEW_WIDTH)
 
     onMount(() => {

@@ -228,12 +228,6 @@ function ConversationViewBody(props: { onBack: () => void }) {
   let scrollRun = 0
   let programmaticScroll = false
 
-  /*
-   * Direction alone flips on every stray pixel, so a run of travel in one
-   * direction has to add up to RAIL_TRAVEL before the rail moves, and reverses
-   * reset the tally. The rail always comes back at the top of the feed, and a
-   * scroll we caused ourselves is not the reader asking for anything.
-   */
   const RAIL_TRAVEL = 28
   const RAIL_TOP = 8
 
@@ -296,16 +290,6 @@ function ConversationViewBody(props: { onBack: () => void }) {
     return map
   })
 
-  /**
-   * A portrait image is half a column wide, so on its own it leaves a tall
-   * empty gutter. Instead it is floated and the narration that ran up to it is
-   * pulled in beside it, enough of it to cover the image's height and no more.
-   * The run stops at anything that isn't narration or dialogue, so a roll, an
-   * item or another image never gets swallowed into someone else's layout.
-   *
-   * Float, not grid: once the text passes the bottom of the image it reclaims
-   * the full measure, which is the same behaviour the speech avatar relies on.
-   */
   const FLOAT_IMAGE_HEIGHT = 431
   const BODY_CHARS_PER_LINE = 46
   const TEXT_LINE_HEIGHT = 26
@@ -331,14 +315,6 @@ function ConversationViewBody(props: { onBack: () => void }) {
         body: { message: ChatMessageType; beside: boolean }[]
       }
 
-  /**
-   * `For` keys rows by value identity, and the store hands out a new message
-   * object only when that message actually changed. Entries are therefore
-   * reused whenever every message they point at is the same object as last
-   * time - otherwise a recompute (pinning the window, loading more) would
-   * hand `For` all-new wrappers, tear down every row and replay every
-   * block's entry animation under the reader.
-   */
   let feedCache = new Map<string, FeedEntry>()
 
   const sameEntry = (a: FeedEntry | undefined, b: FeedEntry): boolean => {
@@ -382,10 +358,6 @@ function ConversationViewBody(props: { onBack: () => void }) {
         filled += estimateHeight(prevBlocks)
       }
 
-      // Whatever gutter the earlier narration didn't cover is filled by the
-      // narration that follows, which is the direction a float wraps anyway:
-      // it runs beside the image and reclaims the full measure the moment it
-      // passes the bottom edge.
       let j = i + 1
       while (j < messages.length && filled < FLOAT_IMAGE_HEIGHT) {
         const nextBlocks = parseBlocks(messages[j]!.content)
@@ -403,10 +375,6 @@ function ConversationViewBody(props: { onBack: () => void }) {
         continue
       }
 
-      // Only the rows that actually run alongside the picture mirror with it;
-      // once the stack passes the image's bottom edge the layout is ordinary
-      // again, and a portrait pinned to the far margin down there just reads
-      // as a mistake.
       let run = 0
       const body = ordered.map((m) => {
         const beside = run < FLOAT_IMAGE_HEIGHT

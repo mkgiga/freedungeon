@@ -630,11 +630,6 @@ export async function loadChatById(chatId: string) {
         const m = hydrateChatMessage(row);
         messagesRecord[m.id] = m;
     }
-    // The two loops keep their history in different places and neither can
-    // read the other's: the Claude loop names a transcript the CLI owns, the
-    // AI SDK loop stores its messages on this row. Asking whether either is
-    // set says nothing - the question is whether the loop this chat last ran
-    // still has its own, and a chat that has never run has neither.
     const lastLoop = loadedChat.last_agent_loop ?? null;
     const hasContinuity = lastLoop === 'claude'
         ? (loadedChat.agent_session_id ?? null) !== null
@@ -829,18 +824,6 @@ export function saveMessage(msg: ChatMessage) {
     rememberChatThumbnail(msg)
 }
 
-/**
- * Every message write lands here - creation, an edit, and the deferred patch
- * that fills a generated image's src - so this is where a chat learns what
- * picture it is currently showing. The newest write wins outright: the field
- * tracks what was last put on screen, not what was last produced, and it does
- * not care whether the url came from a generator or from an asset the turn
- * referenced.
- *
- * The src is read with a pattern rather than `parseBlocks`, which runs the
- * content as a function and throws on anything malformed. A thumbnail is not
- * worth taking a message write down with it, and this runs on every save.
- */
 const IMAGE_SRC = /image\(\{\s*src:\s*"((?:[^"\\]|\\.)*)"/g
 
 function rememberChatThumbnail(msg: ChatMessage) {

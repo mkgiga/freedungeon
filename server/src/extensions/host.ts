@@ -43,11 +43,6 @@ function storedConfig(id: string): ExtensionConfig | undefined {
     return state.userPreferences.extensions?.[id]
 }
 
-/**
- * A required extension is on whether or not anything was ever stored for it, so
- * every existing `extensionEnabled` check keeps working without learning about
- * the flag. `loadExtensions` writes the flag through so the client agrees.
- */
 function enabledFlag(id: string): boolean {
     if (state.extensions?.[id]?.required) return true
     return storedConfig(id)?.enabled === true
@@ -127,7 +122,6 @@ function publish(list: ExtensionInfo[]): void {
     mutate(s => { s.extensions = Object.fromEntries(list.map(e => [e.manifest.id, e])) })
 }
 
-/** Served path of the browser entry, if the manifest names one. */
 function contentUrlOf(manifest: ExtensionManifest): string | undefined {
     if (!manifest.content) return undefined
     return `/extensions/${manifest.id}/${manifest.content.replace(/^\.?\//, '')}`
@@ -138,7 +132,6 @@ function buildHost(info: ExtensionInfo): FreedungeonHost {
     const prefix = `[ext:${id}]`
     const bag = () => contributionsOf(id)
 
-    /** Registration helper: record it, and hand back the call that undoes it. */
     const revocable = (undo: () => void): (() => void) => {
         let done = false
         return () => { if (!done) { done = true; undo() } }
@@ -241,10 +234,6 @@ function buildHost(info: ExtensionInfo): FreedungeonHost {
                 if (fn) return holdWhile(id, reason, fn)
 
                 const holdId = beginHold(id, reason)
-                // Also a disposer, so switching the extension off releases a
-                // hold it never got around to releasing itself. It drops out of
-                // that list once used, or an extension that holds once a turn
-                // would accumulate dead disposers for the life of the session.
                 const release = revocable(() => {
                     endHold(holdId)
                     const list = bag()?.disposers
@@ -316,11 +305,6 @@ async function resolveModule(info: ExtensionInfo): Promise<ExtensionModule> {
     return (mod.default ?? mod) as ExtensionModule
 }
 
-/**
- * Contributions are opened *before* `activate` runs, so everything the
- * extension registers lands in one bag that a failure can drop whole - a
- * half-activated extension leaves nothing behind.
- */
 async function activate(info: ExtensionInfo): Promise<ExtensionInfo> {
     const id = info.manifest.id
     openContributions(id)
@@ -395,8 +379,6 @@ export async function rescanExtensions(): Promise<ExtensionInfo[]> {
 }
 
 export async function loadExtensions(): Promise<void> {
-    // Written through rather than inferred on read: the client gates on
-    // `extensionEnabled(prefs, id)`, which knows nothing about `required`.
     const requiredIds = BUILTIN_EXTENSIONS.filter(b => b.required).map(b => b.manifest.id)
     const unset = requiredIds.filter(id => storedConfig(id)?.enabled !== true)
     if (unset.length > 0) {
@@ -406,8 +388,6 @@ export async function loadExtensions(): Promise<void> {
         })
     }
 
-    // Only where nothing was ever stored: once the user has an opinion, it
-    // is theirs, including "off".
     const seedIds = BUILTIN_EXTENSIONS
         .filter(b => b.defaultEnabled && storedConfig(b.manifest.id) === undefined)
         .map(b => b.manifest.id)

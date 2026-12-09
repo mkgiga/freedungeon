@@ -48,12 +48,6 @@ const MEDIA_TYPES: Record<string, string> = {
 
 const transpiler = new Bun.Transpiler({ loader: 'ts' })
 
-/**
- * TypeScript is transpiled on the way out, so an extension needs no build
- * step in the browser any more than it does on the server. Import specifiers
- * are left alone: a relative import writes the real filename (`./dice.ts`) and
- * lands back here, which is also why nothing has to be bundled.
- */
 extensionUploadRouter.get('/:id/*', async (c) => {
     const id = c.req.param('id')
     const rel = c.req.path.slice(`/extensions/${id}/`.length)

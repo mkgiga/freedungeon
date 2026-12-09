@@ -106,9 +106,6 @@ export function ChatInput(props: {
         state.assets.llmConfigs[state.userPreferences.activeLLMConfigId!]?.provider,
     ))
 
-    // Says what the file is actually doing. Reporting everything as
-    // "Downloading" made a file that had never started look like a download
-    // stuck at no progress forever.
     const blockedReason = createMemo(() => {
         const list = blockers()
         if (list.length === 0) return null
@@ -126,8 +123,6 @@ export function ChatInput(props: {
         return `Waiting on ${list.map(describe).join(', ')}`
     })
 
-    // An extension asking us to wait. Refused here and on the server from the
-    // same replicated hold, so the button and the backend agree.
     const held = createMemo(() => heldTurns(state.extensionHolds))
     const cannotSend = createMemo(() => held().length > 0 || !!blockedReason())
 

@@ -30,11 +30,6 @@ function normalizeBaseURL(endpoint: string): string {
     return endpoint.replace(/\/+$/, '').replace(/\/chat\/completions$/, '')
 }
 
-/**
- * `values.providerOptions` is AI SDK configuration, not request body - DeepSeek
- * takes `thinking` that way rather than as a body field. Everything else is
- * merged into the body as before.
- */
 function splitValues(cfg: LLMConfig): {
     body: Record<string, unknown>
     providerOptions?: Record<string, Record<string, never>>
@@ -47,9 +42,6 @@ function splitValues(cfg: LLMConfig): {
 }
 
 function buildModel(cfg: LLMConfig) {
-    // Its own provider rather than openai-compatible: V4 keeps thinking on by
-    // default and rejects a tool loop whose assistant messages don't carry
-    // `reasoning_content` back, which this one round-trips.
     if (cfg.provider === 'deepseek') {
         return createDeepSeek({
             baseURL: normalizeBaseURL(cfg.endpoint),

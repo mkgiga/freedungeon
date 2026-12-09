@@ -20,7 +20,6 @@ import { trpc } from '../trpc'
  * bubble normally: `display: contents` removes the box, not the element.
  */
 export function EditableImage(props: {
-    /** Current image, if any. Absent means there is nothing to flip yet. */
     url?: string
     onChange: (url: string) => void
     children: JSX.Element
@@ -41,14 +40,11 @@ export function EditableImage(props: {
             },
         }]
 
-        // Nothing to mirror until there is an image.
         if (props.url) {
             list.push({
                 label: 'Flip image',
                 icon: <MdFillFlip size={16} />,
                 onClick: async () => {
-                    // The server repoints every stored reference to the old
-                    // image; this only moves an unsaved draft along with it.
                     const { url } = await trpc.images.flip.mutate({ url: props.url! })
                     if (url) props.onChange(url)
                 },

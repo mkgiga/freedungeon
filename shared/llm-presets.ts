@@ -70,14 +70,6 @@ export const LLM_PRESETS: Record<string, LLMPreset> = {
             { path: ['max_tokens'], label: 'Max Tokens', default: 8192, control: { type: 'number', min: 1 } },
             { path: ['top_p'], label: 'Top P', default: 1, control: { type: 'slider', min: 0, max: 1, step: 0.01 } },
             {
-                // Under providerOptions, not the body - the AI SDK provider takes
-                // it as configuration rather than passing it through.
-                //
-                // Off because the agent loop sends tool_choice "required", which
-                // thinking mode rejects outright with a 400. Measured against the
-                // live API: "required" 400s every time while thinking is on, and
-                // falling back to "auto" leaves ~1 turn in 8 with no tool call at
-                // all, which renders as nothing happening.
                 path: ['providerOptions', 'deepseek', 'thinking', 'type'],
                 label: 'Thinking mode',
                 description: 'Off: DeepSeek rejects the forced tool calls this app relies on while thinking is on.',

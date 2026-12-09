@@ -72,11 +72,6 @@ export const manifest: ExtensionManifest = {
     main: '',
 }
 
-/**
- * A turn already in flight would fail partway through, since the files it
- * needs are still arriving. Stopping it is kinder than letting it die mid
- * sentence, and the user is told why.
- */
 async function stopTurnForDownload(): Promise<void> {
     await cancelAgentTurn()
     notification({
@@ -112,8 +107,6 @@ export const module: ExtensionModule = {
         fd.prompt.section(() =>
             fd.settings.get('generateImages', false) ? IMAGE_GENERATION_INSTRUCTIONS : null)
 
-        // Background removal downloads its own model, so it is gated where it
-        // is switched on rather than at activation.
         fd.settings.onChange(async (next, prev) => {
             if (next.removeIconBackground !== true || prev.removeIconBackground === true) return
             await ensureDependency('rmbgModel')

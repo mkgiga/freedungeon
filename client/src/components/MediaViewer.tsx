@@ -48,10 +48,6 @@ export function useMediaViewer() {
             fullscreen: true,
             content: () => (
                 <div class="media-viewer">
-                    {/* The modal only draws a header when it has a title, and a
-                        generated image has none - so the viewer carries its own
-                        way out. Tapping the stage around the picture closes it
-                        too, the way a lightbox does. */}
                     <button class="media-viewer-close" onClick={() => modal.close()} aria-label="Close image">
                         <MdFillClose size={20} />
                     </button>
