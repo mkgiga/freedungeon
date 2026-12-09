@@ -4,6 +4,8 @@ import { registerBuiltinBlocks } from './builtin-blocks'
 export { blocks as blockRegistry } from './block-registry'
 export type { BlockDef } from './block-registry'
 export { str, tpl, escapeString, escapeTemplate } from './block-registry'
+export { blockOwner, rememberBlockOwner, UNKNOWN_BLOCK } from './block-registry'
+export type { UnknownBlock } from './block-registry'
 export { rollPassed } from './game-state/effects'
 
 
@@ -58,6 +60,7 @@ export type UseItemBlock = { type: 'useItem'; item: string; target: string; qty:
 export type InspectBlock = { type: 'inspect'; target: string }
 
 export type Block =
+    | import('./block-registry').UnknownBlock
     | TextBlock
     | SpeechBlock
     | PauseBlock

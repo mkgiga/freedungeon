@@ -2853,6 +2853,18 @@ button {
   white-space: nowrap;
 }
 
+/* A block this build cannot draw. Deliberately quiet: the turn still happened
+   and the message still holds it, so this marks the gap without dressing it up
+   as an error. */
+.chat-block-unavailable {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-dim);
+  opacity: 0.7;
+  font-style: italic;
+}
+
 /* ── Webview Block ── */
 
 .chat-block-webview {

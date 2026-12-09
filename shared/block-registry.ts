@@ -71,6 +71,39 @@ export class BlockRegistry {
 
 export const blocks = new BlockRegistry()
 
+/** The block that stands in for a call this build cannot read. */
+export const UNKNOWN_BLOCK = 'unknown'
+
+export type UnknownBlock = { type: typeof UNKNOWN_BLOCK; verb: string; args: unknown[] }
+
+const CALLABLE_NAME = /^[A-Za-z_$][\w$]*$/
+
+/**
+ * Which extension last claimed a verb, remembered past its deactivation so a
+ * block left behind can say what it is waiting for rather than only that
+ * nobody knows.
+ */
+const owners = new Map<string, string>()
+
+export function rememberBlockOwner(verb: string, owner: string): void {
+    owners.set(verb, owner)
+}
+
+export function blockOwner(verb: string): string | undefined {
+    return owners.get(verb)
+}
+
+/**
+ * Re-emits a call we cannot read, from the arguments we captured. JSON covers
+ * what block arguments are made of - strings, numbers, booleans, arrays and
+ * plain objects - so the call that comes back out parses to the same values
+ * that went in.
+ */
+export function serializeUnknown(block: UnknownBlock): string {
+    const args = block.args.map(a => (a === undefined ? 'undefined' : JSON.stringify(a) ?? 'null'))
+    return `${block.verb}(${args.join(', ')});`
+}
+
 /**
  * Stands in for anything the content names that we do not define. It is
  * callable, constructible, and every property of it is itself, so a whole
@@ -95,9 +128,15 @@ const VOID: any = new Proxy(function () {} as unknown as object, {
  * extension, or a message written by a newer build, looks like from here.
  *
  * Resolving names through a proxy that claims to hold all of them makes the
- * parse total: an unrecognised call does nothing and the blocks around it
- * survive. It also closes the scope - the content cannot reach a global it was
- * never offered, which matters for text a model wrote.
+ * parse total: the blocks around an unrecognised call survive. It also closes
+ * the scope - the content cannot reach a global it was never offered, which
+ * matters for text a model wrote.
+ *
+ * An unrecognised call is *kept*, not skipped. A message is a record of what
+ * happened; the app not currently knowing how to read part of it is a fact
+ * about the app, not about the message. Dropping it would be invisible until
+ * the next time anything re-saved that message - attaching an image is
+ * enough - and by then the original wording is gone for good.
  */
 export function runParse(content: string, registry: BlockRegistry): unknown[] {
     const out: unknown[] = []
@@ -116,6 +155,14 @@ export function runParse(content: string, registry: BlockRegistry): unknown[] {
         get: (target, key) => {
             if (key === Symbol.unscopables) return undefined
             if (key in target) return (target as any)[key]
+            if (typeof key === 'string' && CALLABLE_NAME.test(key)) {
+                // Records the call and still yields VOID, so an unknown name
+                // used as a value - or chained off - behaves as before.
+                return (...args: unknown[]) => {
+                    out.push({ type: UNKNOWN_BLOCK, verb: key, args })
+                    return VOID
+                }
+            }
             // `undefined` and friends are ordinary identifiers, not keywords,
             // so closing the scope would shadow them and quietly turn a real
             // value into a stand-in.
@@ -140,6 +187,7 @@ export function runParse(content: string, registry: BlockRegistry): unknown[] {
 export function runSerialize(blockList: { type: string }[], registry: BlockRegistry): string {
     return blockList
         .map((b) => {
+            if (b.type === UNKNOWN_BLOCK) return serializeUnknown(b as UnknownBlock)
             const def = registry.get(b.type)
             if (!def) return ''
             if (def.keep && !def.keep(b)) return ''

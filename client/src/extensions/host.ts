@@ -2,7 +2,7 @@ import { createEffect, createRoot, on, onCleanup } from 'solid-js'
 import { createStore, produce } from 'solid-js/store'
 import { resolveExtensionConfig, type ExtensionInfo, type UiSlot } from '@shared/extensions'
 import { defineBlockMount, type BlockMount } from '../components/chat/blocks/registry'
-import { blockRegistry, type BlockDef } from '@shared/blocks'
+import { blockRegistry, rememberBlockOwner, type BlockDef } from '@shared/blocks'
 import { state } from '../state'
 import { trpc } from '../trpc'
 
@@ -131,6 +131,7 @@ function buildClient(info: ExtensionInfo, disposers: (() => void)[]): Freedungeo
         blocks: {
             define(def) {
                 const remove = blockRegistry.define(def)
+                rememberBlockOwner(def.verb ?? def.type, id)
                 disposers.push(remove)
                 return remove
             },

@@ -17,6 +17,7 @@ import { InspectBlock } from './InspectBlock'
 import { SetLocationBlock } from './SetLocationBlock'
 import { ChoicePromptBlock } from './ChoicePromptBlock'
 import { ChoiceBlock } from './ChoiceBlock'
+import { UnknownBlock } from './UnknownBlock'
 
 /**
  * The app's own block renderers, registered through the same call an
@@ -24,7 +25,9 @@ import { ChoiceBlock } from './ChoiceBlock'
  * needs, so the feed can look one up by type instead of naming them all.
  *
  * A block type absent from here draws nothing, which is what a state-only
- * block already did and what a switched-off extension's block should do.
+ * block already did. A block nobody can even read is a different case: the
+ * parse keeps it as `unknown` and it is drawn as a placeholder, because the
+ * message still contains it and will still contain it after a re-save.
  */
 const BUILTIN: Record<string, BlockRenderer> = {
     speech: SpeechBlock as BlockRenderer,
@@ -45,6 +48,7 @@ const BUILTIN: Record<string, BlockRenderer> = {
     setLocation: SetLocationBlock as BlockRenderer,
     choicePrompt: ChoicePromptBlock as BlockRenderer,
     choice: ChoiceBlock as BlockRenderer,
+    unknown: UnknownBlock as BlockRenderer,
 }
 
 let registered = false
