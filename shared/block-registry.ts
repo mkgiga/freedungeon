@@ -31,6 +31,17 @@ export type BlockDef<B extends { type: string } = any> = {
 export class BlockRegistry {
     private byVerb = new Map<string, BlockDef>()
     private byType = new Map<string, BlockDef>()
+    /**
+     * Bumped on every change. A parse is cached by content, and the same
+     * content means different blocks before and after an extension registers
+     * its verb - without this the first read of a message would be the one
+     * that sticks, and the block would never recover from being unknown.
+     */
+    private revision = 0
+
+    version(): number {
+        return this.revision
+    }
 
     define(def: BlockDef): () => void {
         const verb = def.verb ?? def.type
@@ -42,9 +53,11 @@ export class BlockRegistry {
         }
         this.byVerb.set(verb, def)
         this.byType.set(def.type, def)
+        this.revision++
         return () => {
             this.byVerb.delete(verb)
             this.byType.delete(def.type)
+            this.revision++
         }
     }
 
@@ -71,7 +84,7 @@ export class BlockRegistry {
 
 export const blocks = new BlockRegistry()
 
-/** The block that stands in for a call this build cannot read. */
+/** The block that stands in for a call no registered verb claims. */
 export const UNKNOWN_BLOCK = 'unknown'
 
 export type UnknownBlock = { type: typeof UNKNOWN_BLOCK; verb: string; args: unknown[] }

@@ -406,6 +406,19 @@ export async function loadExtensions(): Promise<void> {
         })
     }
 
+    // Only where nothing was ever stored: once the user has an opinion, it
+    // is theirs, including "off".
+    const seedIds = BUILTIN_EXTENSIONS
+        .filter(b => b.defaultEnabled && storedConfig(b.manifest.id) === undefined)
+        .map(b => b.manifest.id)
+    if (seedIds.length > 0) {
+        mutate(s => {
+            const bag = (s.userPreferences.extensions ??= {})
+            for (const id of seedIds) bag[id] = { enabled: true, values: {} }
+        })
+        log.server.info(`Enabled by default on first run: ${seedIds.join(', ')}`)
+    }
+
     const results = await rescanExtensions()
     const active = results.filter(r => r.status === 'active').length
     log.server.info(`Extensions: ${active} active of ${results.length} installed`)

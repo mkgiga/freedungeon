@@ -4,10 +4,10 @@ import { state } from '../../../state'
 import { Text } from '../../typography/Text'
 
 /**
- * Something the turn produced that this build cannot draw. The message keeps
- * it either way - the parse holds on to the call so a re-save puts it back
- * untouched - so this stands where it will reappear once whatever writes it is
- * switched on again.
+ * Something the turn produced that nothing currently registered can draw -
+ * usually an extension that is switched off. The message keeps it either way:
+ * the parse holds on to the call so a re-save puts it back untouched, so this
+ * marks where it will reappear once whatever draws it is on again.
  */
 export function UnknownBlock(props: { block: UnknownBlockType }) {
     const owner = () => {

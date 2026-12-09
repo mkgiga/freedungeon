@@ -3,7 +3,6 @@ import { SpeechBlock } from './SpeechBlock'
 import { TextBlock } from './TextBlock'
 import { ImageBlock } from './ImageBlock'
 import { PauseBlock } from './PauseBlock'
-import { WebviewBlock } from './WebviewBlock'
 import { RollRandomBlock } from './RollRandomBlock'
 import { UnformattedBlock } from './UnformattedBlock'
 import { NoOpContinueBlock } from './NoOpContinueBlock'
@@ -34,7 +33,6 @@ const BUILTIN: Record<string, BlockRenderer> = {
     text: TextBlock as BlockRenderer,
     image: ImageBlock as BlockRenderer,
     pause: PauseBlock as BlockRenderer,
-    webview: WebviewBlock as BlockRenderer,
     rollRandom: RollRandomBlock as BlockRenderer,
     unformatted: UnformattedBlock as BlockRenderer,
     noOpContinue: NoOpContinueBlock as BlockRenderer,

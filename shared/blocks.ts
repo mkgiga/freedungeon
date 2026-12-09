@@ -102,11 +102,18 @@ export function isBlockingBlock(b: Block): boolean {
 const parseCache = new Map<string, Block[]>()
 const PARSE_CACHE_MAX = 50_000
 
+let cachedRevision = -1
+
 export function parseBlocks(content: string): Block[] {
+    registerBuiltinBlocks()
+    if (blocks.version() !== cachedRevision) {
+        parseCache.clear()
+        cachedRevision = blocks.version()
+    }
+
     const cached = parseCache.get(content)
     if (cached) return cached
 
-    registerBuiltinBlocks()
     const parsed = runParse(content, blocks) as Block[]
 
     if (parseCache.size >= PARSE_CACHE_MAX) {

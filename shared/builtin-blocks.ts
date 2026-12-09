@@ -5,7 +5,7 @@ import type {
     EnterActorsBlock, GiveItemBlock, HealBlock, ImageBlock, InspectBlock, LeaveActorsBlock,
     NoOpContinueBlock, PauseBlock, RollEntry, RollRandomBlock, SetFlagBlock, SetHpBlock,
     SetLocationBlock, SpeechBlock, TakeItemBlock, TextBlock, TryUseBlock, UnformattedBlock,
-    UseItemBlock, WebviewBlock,
+    UseItemBlock,
 } from './blocks'
 
 /**
@@ -71,22 +71,6 @@ const BUILTIN: BlockDef[] = [
             if (b.caption) parts.push(`caption: ${str(b.caption)}`)
             if (b.aspect) parts.push(`aspect: ${str(b.aspect)}`)
             return `image({ ${parts.join(', ')} });`
-        },
-    },
-    {
-        type: 'webview',
-        parse: (html: string, opts?: { css?: string; script?: string }): WebviewBlock => ({
-            type: 'webview',
-            html,
-            ...(opts?.css ? { css: opts.css } : {}),
-            ...(opts?.script ? { script: opts.script } : {}),
-        }),
-        serialize: (b: WebviewBlock) => {
-            const parts: string[] = []
-            if (b.css) parts.push(`css: ${tpl(b.css)}`)
-            if (b.script) parts.push(`script: ${tpl(b.script)}`)
-            const opts = parts.length ? `, { ${parts.join(', ')} }` : ''
-            return `webview(${tpl(b.html)}${opts});`
         },
     },
     {

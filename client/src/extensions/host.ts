@@ -3,6 +3,7 @@ import { createStore, produce } from 'solid-js/store'
 import { resolveExtensionConfig, type ExtensionInfo, type UiSlot } from '@shared/extensions'
 import { defineBlockMount, type BlockMount } from '../components/chat/blocks/registry'
 import { blockRegistry, rememberBlockOwner, type BlockDef } from '@shared/blocks'
+import { BUILTIN_CLIENT_MODULES } from './builtin'
 import { state } from '../state'
 import { trpc } from '../trpc'
 
@@ -157,7 +158,8 @@ function buildClient(info: ExtensionInfo, disposers: (() => void)[]): Freedungeo
 
 async function start(info: ExtensionInfo): Promise<void> {
     const id = info.manifest.id
-    if (running.has(id) || !info.contentUrl) return
+    const builtin = BUILTIN_CLIENT_MODULES[id]
+    if (running.has(id) || (!info.contentUrl && !builtin)) return
 
     const disposers: (() => void)[] = []
     // Claimed before the import resolves, so a rapid off/on cannot start the
@@ -165,8 +167,11 @@ async function start(info: ExtensionInfo): Promise<void> {
     running.set(id, { dispose: () => { for (const d of disposers.reverse()) d() } })
 
     try {
-        const mod = await import(/* @vite-ignore */ `${info.contentUrl}?v=${info.manifest.version}`)
-        const entry = mod.default ?? mod
+        const mod: unknown = builtin
+            ?? await import(/* @vite-ignore */ `${info.contentUrl}?v=${info.manifest.version}`)
+        const entry = ((mod as { default?: unknown })?.default ?? mod) as {
+            activate?: (fd: FreedungeonClient) => void | Promise<void>
+        }
         await entry.activate?.(buildClient(info, disposers))
         console.log(`[ext:${id}] browser code loaded`)
     } catch (err) {
@@ -191,7 +196,10 @@ export function mountExtensionHost(): void {
     createEffect(() => {
         const infos = Object.values(state.extensions ?? {})
         const wanted = new Set(
-            infos.filter(i => i.status === 'active' && i.contentUrl).map(i => i.manifest.id),
+            infos
+                .filter(i => i.status === 'active'
+                    && (i.contentUrl || BUILTIN_CLIENT_MODULES[i.manifest.id]))
+                .map(i => i.manifest.id),
         )
 
         for (const id of [...running.keys()]) if (!wanted.has(id)) stop(id)
